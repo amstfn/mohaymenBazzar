@@ -52,3 +52,16 @@ button:disabled { opacity: .6; cursor: wait; }
 #preview img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
 #preview button { padding: .3rem; color: #962e20; background: none; border: 0; min-height: 44px; }
 #photo-access { font-size: .88rem; padding: .75rem; background: var(--sage); border-radius: 10px; }
+#comment-form { padding: .8rem 1rem; border-radius: 14px; background: var(--paper); }
+#comment-form label { margin-top: 0; }
+.comment-actions, .comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.comment-actions { justify-content: space-between; }
+#comments p:empty { display: none; }
+#comment-list { list-style: none; padding: 0; margin: .5rem 0; }
+#comment-list li { padding: 1rem .25rem; border-bottom: 1px solid var(--line); }
+#comment-list p { margin: .45rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-meta bdi { font-weight: bold; }
+.comment-meta time { margin-inline-start: auto; font-size: .79rem; color: var(--muted); }
+.seller-badge { background: var(--sage); color: var(--forest); padding: .1rem .55rem; border-radius: 1rem; font-size: .8rem; }
+#comment-result { color: var(--forest); font-size: .9rem; }
+#comment-more { width: 100%; }

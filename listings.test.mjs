@@ -159,6 +159,7 @@ test('market form script persists Persian and Arabic numbers, edits and archives
     const node = {
       value:'',children:[],setAttribute(){},focus(){},add(){},
       append(...nodes){ this.children.push(...nodes); },
+      prepend(node){ this.children.unshift(node); },
       replaceChildren(){ this.children = []; },
       showModal(){ this.open = true; }, close(){ this.open = false; },
       querySelector(){return {};},querySelectorAll(){return [];},
@@ -186,6 +187,15 @@ test('market form script persists Persian and Arabic numbers, edits and archives
   const open = () => buttons.findLast(b => b.className === 'card-trigger').onclick();
   await open();
   assert.equal(get('owner').hidden,false);
+  const send = () => get('comment-form').onsubmit({preventDefault(){}});
+  get('comment-text').value = '   ';
+  await send();
+  assert.ok(get('comment-error').textContent);
+  get('comment-text').value = '<b>متن ساده</b>';
+  await Promise.all([send(),send()]);
+  assert.equal(get('comment-list').children.length,1);
+  assert.equal(get('comment-list').children[0].children[1].textContent,'<b>متن ساده</b>');
+  assert.equal(get('comment-text').value,'');
   get('edit').onclick();
   assert.equal(Number(get('price').value),12000);
   assert.equal(Number(get('stock').value),2);
@@ -197,7 +207,74 @@ test('market form script persists Persian and Arabic numbers, edits and archives
   await get('archive').onclick();
   await open();
   assert.equal(get('owner').hidden,true);
+  assert.equal(get('comments').hidden,true);
   await get('mode').onclick();
   assert.equal(get('listings').children.length,0);
   assert.equal(c.db.prepare('SELECT price_toman FROM listings').get().price_toman,25000);
+});
+
+test('members comment as themselves, persist across restarts and lose access on archive', async t => {
+  const c = await setup(t);
+  const owner = await c.register('Seller',true);
+  const viewer = await c.register('Reader',false);
+  const second = await c.register('OtherSeller',true);
+  const {data:item} = await c.request('listings',201,owner,sample);
+  const path = 'listings/' + item.id;
+  const comments = path + '/comments';
+  await c.request(comments,401);
+  await c.request(comments,401,{}, {body:'نظر'});
+  await c.request(comments,403,{...viewer,csrf:'no'},{body:'نظر'});
+  await c.request('listings/999/comments',404,viewer,{body:'نظر'});
+  await c.request(comments,405,viewer,{body:'نظر'},'PATCH');
+  for (const bad of [{},{body:'  \n '},{body:12},{body:'الف',author_id:1},
+    {body:'نظر',parentId:1},{body:'الف\0ب'},{body:'ب'.repeat(501)}]) {
+    await c.request(comments,422,viewer,bad);
+  }
+  assert.deepEqual((await c.request(comments,200,owner)).data,{items:[],nextCursor:null});
+  const body = '<b>متن ساده</b>\nسؤال';
+  const {data:posted} = await c.request(comments,201,viewer,{body:'  '+body+' '});
+  assert.equal(posted.author,'Reader');
+  assert.equal(posted.body,body);
+  assert.equal(posted.mine,true);
+  assert.equal(posted.isSeller,false);
+  assert.equal(new Date(posted.createdAt).toISOString(),posted.createdAt);
+  const {data:reply} = await c.request(comments,201,owner,{body:'بله'});
+  assert.equal(reply.isSeller,true);
+  assert.equal((await c.request(comments,201,second,{body:'👍'.repeat(500)})).data.isSeller,false);
+  await c.restart();
+  const {items} = (await c.request(comments,200,owner)).data;
+  assert.equal(items.length,3);
+  assert.deepEqual(items[2],{...posted,mine:false});
+  assert.deepEqual(items[1],reply);
+  c.db.exec("UPDATE members SET active=0 WHERE display_name='Reader'");
+  await c.request(comments,401,viewer);
+  await c.request(comments,401,viewer,{body:'نظر'});
+  await c.request(path,200,owner,{archived:true},'PATCH');
+  for (const actor of [owner,second]) {
+    await c.request(comments,404,actor);
+    await c.request(comments,404,actor,{body:'نظر'});
+  }
+  assert.equal(c.db.prepare('SELECT count(*) AS n FROM comments').get().n,3);
+});
+
+test('older comment pages stay scoped to the listing while new comments arrive', async t => {
+  const c = await setup(t);
+  const owner = await c.register('Owner',true);
+  const reader = await c.register('Member',false);
+  const create = async () => 'listings/' + (await c.request('listings',201,owner,sample)).data.id + '/comments';
+  const path = await create();
+  const other = await create();
+  for (let i=1;i<=21;i++) await c.request(path,201,reader,{body:String(i)});
+  await c.request(other,201,reader,{body:'جداگانه'});
+  const first = (await c.request(path,200,owner)).data;
+  assert.deepEqual(first.items.map(row => row.body),Array.from({length:20},(_,i)=>String(21-i)));
+  await c.request(path,201,reader,{body:'تازه'});
+  const last = (await c.request(path+'?cursor='+first.nextCursor,200,owner)).data;
+  assert.deepEqual(last.items.map(row => row.body),['1']);
+  assert.equal(last.nextCursor,null);
+  for (const cursor of ['-2','0','abc','9007199254740992']) await c.request(path+'?cursor='+cursor,422,reader);
+  for (let i=0;i<7;i++) await c.request(path,201,reader,{body:'نظر'});
+  await c.request(path,429,reader,{body:'نظر'});
+  c.db.exec("UPDATE members SET active=0 WHERE display_name='Owner'");
+  await c.request(path,404,reader);
 });

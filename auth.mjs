@@ -1,3 +1,4 @@
+import { commentService } from './comments.mjs';
 import { upload } from './image.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -48,6 +49,7 @@ async function parseBody(req) {
 // Single-process, loopback-only pilot. Bound simultaneous password derivations.
 export function createAccountServer(db) {
   const listings = listingService(db);
+  const comments = commentService(db);
   let uploads = 0;
   const writes = new Map();
   function limitWrites(id) {
@@ -73,18 +75,27 @@ export function createAccountServer(db) {
     }
     if (method === 'GET' && url === '/healthz') return res.end('ok');
     const [path, query] = url.split(/\?(.*)/s, 2);
+    const thread = /^\/api\/listings\/([1-9]\d*)\/comments$/.exec(path);
     const media = /^\/api\/listings\/([1-9]\d*)\/photos(?:\/([1-9]\d*))?$/.exec(path);
     const item = /^\/api\/listings\/([1-9]\d*)$/.exec(path);
-    if (path === '/api/listings' || path === '/api/me/listings' || item || media) {
+    if (path === '/api/listings' || path === '/api/me/listings' || item || media || thread) {
       const current = () => {
         const row = member(db, token);
         if (!row) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
         return row;
       };
       const user = current();
-      const resource = item || media;
+      const resource = item || media || thread;
       const id = resource && Number(resource[1]);
       if (resource && !Number.isSafeInteger(id)) throw new AccountError(404, 'آگهی پیدا نشد.');
+      if (thread) {
+        if (method === 'GET') return json(res, comments.list(user,id,new URLSearchParams(query)));
+        if (method !== 'POST') throw new AccountError(405, 'عملیات مجاز نیست.');
+        checkWrite(req, origin, profile(user,token).csrf);
+        limitWrites(user.id);
+        const input = await parseBody(req);
+        return json(res, comments.post(current(),id,input), 201);
+      }
       if (media && method === 'GET' && media[2]) {
         const photoId = Number(media[2]);
         if (!Number.isSafeInteger(photoId)) throw new AccountError(404, 'عکس پیدا نشد.');

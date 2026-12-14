@@ -54,6 +54,23 @@
         <button id="archive" class="button secondary">بایگانی</button>
       </div>
       <p id="detail-error" class="error" role="alert"></p>
+      <section id="comments" class="comments" aria-labelledby="comments-title" hidden>
+        <h3 id="comments-title">نظرها و سؤال‌ها</h3>
+        <form id="comment-form" method="post">
+          <label for="comment-text">نظر شما</label>
+          <textarea id="comment-text" rows="3" dir="auto" aria-describedby="comment-hint comment-count comment-error"></textarea>
+          <small id="comment-hint">نظر شما برای همهٔ اعضا قابل مشاهده است.</small>
+          <div class="comment-actions">
+            <small id="comment-count"></small>
+            <button type="submit" class="button primary" id="comment-submit">ارسال نظر</button>
+          </div>
+          <p id="comment-error" class="error" role="alert"></p>
+          <p id="comment-result" role="status"></p>
+        </form>
+        <ol id="comment-list" aria-label="نظرها به ترتیب از تازه‌ترین"></ol>
+        <p id="comment-status" class="muted" role="status"></p>
+        <button type="button" class="button secondary" id="comment-more" hidden>نظرهای قدیمی‌تر</button>
+      </section>
     </div>
   </dialog>
   <dialog id="editor" aria-labelledby="editor-title">

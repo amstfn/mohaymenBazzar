@@ -164,6 +164,7 @@ function refresh() {
 
 async function showDetail(id) {
   const version = ++detailVersion;
+  byId("comments").hidden = true;
   byId("detail-title").textContent = "در حال دریافت آگهی…";
   byId("content").replaceChildren();
   byId("owner").hidden = true;
@@ -195,11 +196,122 @@ async function showDetail(id) {
         }
       };
     }
+    if (!item.archived) await showComments(id, version);
   } catch (error) {
     if (version !== detailVersion) return;
     byId("detail-title").textContent = "دریافت آگهی ناموفق بود";
     byId("detail-error").textContent = message(error);
   }
+}
+
+const commentDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
+
+function commentRow(comment) {
+  const row = element("li", "");
+  row.tabIndex = -1;
+  const header = element("div", "", "comment-meta");
+  header.append(element("bdi", comment.author));
+  if (comment.mine) header.append(element("small", "شما"));
+  if (comment.isSeller) header.append(element("span", "فروشنده", "seller-badge"));
+  const time = element("time", commentDate.format(new Date(comment.createdAt)));
+  time.dateTime = comment.createdAt;
+  header.append(time);
+  const text = element("p", comment.body);
+  text.dir = "auto";
+  row.append(header, text);
+  return row;
+}
+
+function showComments(id, version) {
+  const active = () => detail.open && version === detailVersion;
+  const path = "listings/" + id + "/comments";
+  const list = byId("comment-list");
+  const older = byId("comment-more");
+  const status = byId("comment-status");
+  const input = byId("comment-text");
+  const errorBox = byId("comment-error");
+  const result = byId("comment-result");
+  const count = byId("comment-count");
+  const seen = new Set();
+  let loading = false;
+  byId("comments").hidden = false;
+  list.replaceChildren();
+  input.value = "";
+  input.oninput = () => {
+    errorBox.textContent = result.textContent = "";
+    const size = Array.from(input.value.trim()).length;
+    count.textContent = formatter.format(size) + " از ۵۰۰ نویسه";
+    count.className = size > 500 ? "error" : "";
+  };
+  input.oninput();
+
+  async function loadPage(cursor) {
+    if (!active() || loading) return;
+    loading = true;
+    older.hidden = true;
+    status.textContent = "در حال دریافت نظرها…";
+    try {
+      const page = await api(cursor == null ? path : path + "?cursor=" + encodeURIComponent(cursor));
+      if (!active()) return;
+      const rows = [];
+      for (const comment of page.items) {
+        if (seen.has(comment.id)) continue;
+        rows.push(commentRow(comment));
+        seen.add(comment.id);
+      }
+      list.append(...rows);
+      status.textContent = seen.size ? "" : "هنوز نظری ثبت نشده است.";
+      older.textContent = "نظرهای قدیمی‌تر";
+      older.hidden = page.nextCursor == null;
+      older.onclick = () => loadPage(page.nextCursor);
+      if (cursor != null) rows[0]?.focus();
+    } catch (error) {
+      if (!active()) return;
+      status.textContent = message(error);
+      older.textContent = "تلاش دوباره";
+      older.hidden = false;
+      older.onclick = () => loadPage(cursor);
+    } finally {
+      loading = false;
+    }
+  }
+
+  byId("comment-form").onsubmit = async event => {
+    event.preventDefault();
+    if (saving || !active()) return;
+    const body = input.value.trim();
+    if (!body || Array.from(body).length > 500) {
+      errorBox.textContent = "متن نظر باید بین ۱ تا ۵۰۰ نویسه باشد.";
+      input.focus();
+      return;
+    }
+    saving = true;
+    const controls = [input, byId("comment-submit"), byId("edit"), byId("archive"), detail.querySelector(".close")];
+    controls.forEach(control => control.disabled = true);
+    result.textContent = "در حال ارسال…";
+    errorBox.textContent = "";
+    try {
+      const comment = await api(path, "POST", { body });
+      if (!active()) return;
+      if (!seen.has(comment.id)) {
+        list.prepend(commentRow(comment));
+        seen.add(comment.id);
+      }
+      if (!loading && older.hidden) status.textContent = "";
+      input.value = "";
+      input.oninput();
+      result.textContent = "نظر شما ثبت شد.";
+    } catch (error) {
+      if (!active()) return;
+      result.textContent = "";
+      errorBox.textContent = message(error);
+    } finally {
+      saving = false;
+      controls.forEach(control => control.disabled = false);
+      if (active()) input.focus();
+    }
+  };
+  return loadPage(null);
 }
 
 function integer(value) {
