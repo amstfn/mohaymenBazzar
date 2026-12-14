@@ -23,3 +23,5 @@ npm test
 - [طرح رابط](docs/design.md)
 - [تحویل فاز اول و استقرار پایلوت](docs/delivery.md)
 - [قواعد و نقش عامل‌ها](AGENTS.md)
+
+- [پیشنهاد معماری فاز ۲A و معیار شروع ۲B](docs/phase-2a.md)
