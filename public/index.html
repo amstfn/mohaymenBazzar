@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بازارچهٔ همکاران</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">رفتن به محتوای اصلی</a>
+  <header class="site-header">
+    <div class="shell header-layout">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">⌂</span>
+        بازارچهٔ همکاران
+      </a>
+      <nav class="actions" aria-label="بازارچه">
+        <button id="mode" class="button secondary" type="button" aria-pressed="false">آگهی‌های من</button>
+        <button id="create" class="button primary" type="button"><span aria-hidden="true">＋</span> ثبت آگهی</button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">پیش‌نمایش بازارچهٔ داخلی</p>
+      <h1 id="hero-title">از همکارها بخر،<br>به همکارها بفروش</h1>
+      <p>خوراکی‌های خانگی، دست‌سازه‌ها و کالاهای همکارانت را پیدا کن.</p>
+      <label class="sr-only" for="search">جست‌وجوی کالا</label>
+      <div class="search">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="جست‌وجوی کالا" autocomplete="off">
+      </div>
+    </section>
+    <section class="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-top">
+        <h2 id="catalog-title" tabindex="-1">تازه‌ترین آگهی‌ها</h2>
+        <div id="filters" class="filters" aria-label="دسته‌بندی آگهی‌ها" role="group"></div>
+      </div>
+      <p class="sr-only" id="catalog-status" role="status"></p>
+      <p id="empty" class="empty" hidden></p>
+      <div id="listings" class="grid"></div>
+      <noscript><p>برای مشاهدهٔ آگهی‌ها جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
+    </section>
+  </main>
+  <footer class="shell">نسخهٔ نمایشی بازارچهٔ همکاران</footer>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="dialog-wrap">
+      <button class="close button secondary" type="button" data-close="detail" aria-label="بستن جزئیات">×</button>
+      <div id="detail-photos" class="detail-photos"></div>
+      <h2 id="detail-title"></h2>
+      <p id="detail-meta" class="listing-meta"></p>
+      <strong id="detail-price" class="price"></strong>
+      <p id="detail-description"></p>
+      <div class="comments">
+        <h3>نظرها و سؤال‌ها</h3>
+        <ul id="comments-list"></ul>
+        <form id="comment-form">
+          <label for="comment-text">نظر یا سؤال شما</label>
+          <textarea id="comment-text" name="comment" rows="2" required maxlength="500"></textarea>
+          <button class="button primary" type="submit">ثبت نظر</button>
+          <p id="comment-status" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div class="dialog-wrap">
+      <button class="close button secondary" type="button" data-close="editor" aria-label="بستن فرم ثبت آگهی">×</button>
+      <h2 id="editor-title">ثبت آگهی</h2>
+      <p class="muted">آگهی آزمایشی تا زمان بستن یا تازه‌کردن صفحه در همین تب نمایش داده می‌شود.</p>
+      <form id="listing-form">
+        <label for="title">نام کالا</label>
+        <input id="title" name="title" required maxlength="100">
+        <label for="category">دسته‌بندی</label>
+        <select id="category" name="category" required>
+          <option value="">انتخاب کنید</option>
+        </select>
+        <div class="form-pair">
+          <div>
+            <label for="price">قیمت به تومان</label>
+            <input id="price" name="price" type="text" inputmode="numeric" required maxlength="17">
+          </div>
+          <div>
+            <label for="quantity">تعداد موجود</label>
+            <input id="quantity" name="quantity" type="text" inputmode="numeric" required maxlength="6">
+          </div>
+        </div>
+        <label for="description">توضیح کالا</label>
+        <textarea id="description" name="description" rows="3" required maxlength="2000"></textarea>
+        <label for="photos">عکس‌ها</label>
+        <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-hint">
+        <small id="photo-hint">حداکثر ۳ تصویر JPG، PNG یا WebP، هر کدام تا ۵ مگابایت.</small>
+        <p id="listing-error" class="error" role="alert"></p>
+        <button class="button primary" type="submit">انتشار آزمایشی</button>
+      </form>
+    </div>
+  </dialog>
+</body>
+</html>
