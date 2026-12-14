@@ -1,0 +1,16 @@
+@font-face {
+  font-family: Vazirmatn;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/vazirmatn.woff2) format("woff2");
+}
+:root { font-family: Vazirmatn, Tahoma, sans-serif; }
+.brand { font-size: 1.12rem; letter-spacing: -.025em; }
+.brand-mark { background: var(--forest); border-radius: 12px; }
+.brand-mark svg { width: 25px; }
+.button { font-weight: 550; }
+.button.primary:hover { background: #153d2a; }
+input:focus, textarea:focus, select:focus, .search:focus-within {
+  outline: 2px solid var(--forest); outline-offset: 2px;
+}
+.search input:focus { outline: none; }

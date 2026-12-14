@@ -15,6 +15,7 @@ let user;
 let mine = false;
 let category = "";
 let listVersion = 0;
+let searchTimer;
 let detailVersion = 0;
 let saving = false;
 
@@ -104,6 +105,9 @@ function card(item) {
   const art = element("div", "", "product-media is-fallback " + item.category);
   art.setAttribute("aria-hidden", "true");
   const cover = photoUrls(item)[0];
+  const availability = item.archived ? "بایگانی‌شده" :
+    item.stock ? formatter.format(item.stock) + " عدد موجود" : "ناموجود";
+  const badge = element("span", availability, "availability" + (item.archived || !item.stock ? " inactive" : ""));
   const fallback = element("span", categories[item.category][1]);
   if (cover) {
     const image = picture(cover, "");
@@ -118,14 +122,21 @@ function card(item) {
   const button = element("button", item.title, "card-trigger");
   button.onclick = () => showDetail(item.id);
   heading.append(button);
-  content.append(element("p", summary(item), "listing-meta"), heading, price(item),
-    element("p", item.seller, "listing-meta"));
+  const meta = element("div", "", "card-meta");
+  meta.append(element("span", categories[item.category][0]), badge);
+  const foot = element("div", "", "card-foot");
+  foot.append(price(item), element("bdi", item.seller, "listing-meta"));
+  content.append(meta, heading, foot);
   article.append(art, content);
   return article;
 }
 
 async function load(cursor = null) {
   const version = ++listVersion;
+  const filtered = Boolean(category || byId("search").value.trim());
+  byId("reset-filters").hidden = !filtered;
+  byId("empty-action").hidden = true;
+  if (cursor == null) byId("result-count").textContent = "";
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (cursor != null) params.set("cursor", cursor);
@@ -139,7 +150,12 @@ async function load(cursor = null) {
     const cards = result.items.map(card);
     grid.append(...cards);
     if (cursor != null) cards[0]?.querySelector("button").focus();
-    byId("status").textContent = grid.children.length ? "" : "آگهی‌ای پیدا نشد.";
+    const count = grid.children.length;
+    byId("result-count").textContent = count ? formatter.format(count) + " آگهی" +
+      (result.nextCursor == null ? "" : " نمایش داده شده") : "";
+    byId("status").textContent = count ? "" : filtered ? "با این جست‌وجو و دسته‌بندی آگهی‌ای پیدا نشد." :
+      mine ? "هنوز آگهی ثبت نکرده‌اید." : "هنوز آگهی‌ای در بازارچه نیست.";
+    byId("empty-action").hidden = Boolean(count || filtered || !user.canSell);
     more.hidden = result.nextCursor == null;
     more.textContent = "نمایش بیشتر";
     more.onclick = () => load(result.nextCursor);
@@ -153,6 +169,7 @@ async function load(cursor = null) {
 }
 
 function refresh() {
+  clearTimeout(searchTimer);
   byId("catalog-title").textContent = mine ? "آگهی‌های من" : "تازه‌ترین آگهی‌ها";
   byId("mode").setAttribute("aria-pressed", String(mine));
   byId("mode").textContent = mine ? "همهٔ آگهی‌ها" : "آگهی‌های من";
@@ -170,7 +187,9 @@ async function showDetail(id) {
   byId("owner").hidden = true;
   byId("detail-error").textContent = "";
   byId("photo-access").hidden = true;
-  detail.showModal();
+  byId("retry-detail").hidden = true;
+  if (!detail.open) detail.showModal();
+  detail.scrollTop = 0;
   try {
     const item = await api("listings/" + id);
     if (version !== detailVersion || !detail.open) return;
@@ -199,6 +218,8 @@ async function showDetail(id) {
     if (!item.archived) await showComments(id, version);
   } catch (error) {
     if (version !== detailVersion) return;
+    byId("retry-detail").hidden = false;
+    byId("retry-detail").onclick = () => showDetail(id);
     byId("detail-title").textContent = "دریافت آگهی ناموفق بود";
     byId("detail-error").textContent = message(error);
   }
@@ -418,7 +439,19 @@ function photoPicker(item) {
   };
 }
 
+function fieldError(key, text) {
+  byId(key + "-error").textContent = text;
+  byId(key).setAttribute("aria-invalid", String(Boolean(text)));
+}
+
 function edit(item) {
+  for (const key of ["title", "description", "price", "stock"]) {
+    fieldError(key, "");
+    byId(key).oninput = () => {
+      fieldError(key, "");
+      byId("listing-error").textContent = "";
+    };
+  }
   const photos = photoPicker(item);
   byId("editor-title").textContent = item ? "ویرایش آگهی" : "آگهی جدید";
   byId("save").textContent = item ? "ذخیرهٔ تغییرات" : "ثبت آگهی";
@@ -438,11 +471,17 @@ function edit(item) {
       price_toman: integer(byId("price").value),
       stock: integer(byId("stock").value),
     };
-    if (!data.title || !data.description) {
-      byId("listing-error").textContent = "عنوان و توضیحات را وارد کنید.";
-    } else if (!(data.price_toman >= 1 && data.price_toman <= 1000000000 &&
-                 data.stock >= 0 && data.stock <= 10000)) {
-      byId("listing-error").textContent = "قیمت باید بین ۱ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان و موجودی بین صفر تا ۱۰٬۰۰۰ باشد.";
+    const errors = {
+      title: data.title ? "" : "عنوان آگهی را بنویسید.",
+      description: data.description ? "" : "توضیحات آگهی را بنویسید.",
+      price: data.price_toman >= 1 && data.price_toman <= 1000000000 ? "" : "قیمت باید از ۱ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان باشد.",
+      stock: data.stock >= 0 && data.stock <= 10000 ? "" : "موجودی باید از صفر تا ۱۰٬۰۰۰ باشد.",
+    };
+    for (const [key, text] of Object.entries(errors)) fieldError(key, text);
+    const first = Object.keys(errors).find(key => errors[key]);
+    if (first) {
+      byId("listing-error").textContent = "لطفاً موارد مشخص‌شده را اصلاح کنید.";
+      byId(first).focus();
     } else {
       return save(editor, item?.id, data, photos.files);
     }
@@ -491,7 +530,15 @@ async function start() {
     dialog.oncancel = event => { if (saving) event.preventDefault(); };
   }
   byId("mode").hidden = byId("create").hidden = !user.canSell;
-  byId("create").onclick = () => edit();
+  byId("account-name").textContent = user.displayName;
+  byId("account-role").textContent = user.canSell ? "فروشنده" : "بیننده";
+  byId("empty-action").onclick = byId("create").onclick = () => edit();
+  byId("reset-filters").onclick = () => {
+    category = "";
+    byId("search").value = "";
+    byId("search").focus();
+    return refresh();
+  };
   byId("mode").onclick = () => {
     mine = !mine;
     byId("notice").textContent = "";
@@ -503,22 +550,23 @@ async function start() {
     button.onclick = () => {
       category = value;
       byId("notice").textContent = "";
-      refresh();
+      return refresh();
     };
     byId("filters").append(button);
     if (value) byId("category").add(new Option(label, value));
   }
   const search = byId("search");
   search.disabled = false;
-  let timer;
   search.oninput = () => {
     ++listVersion;
-    clearTimeout(timer);
+    clearTimeout(searchTimer);
+    byId("result-count").textContent = "";
+    byId("empty-action").hidden = true;
     more.hidden = true;
     grid.replaceChildren();
     byId("notice").textContent = "";
     byId("status").textContent = "در حال جست‌وجو…";
-    timer = setTimeout(refresh, 250);
+    searchTimer = setTimeout(refresh, 250);
   };
   return refresh();
 }

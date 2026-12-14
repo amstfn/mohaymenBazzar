@@ -134,7 +134,7 @@ test('connected account links to the real catalog and protects it from guests', 
   const page = await fetch(c.origin + '/market', {headers:{cookie}});
   assert.equal(page.status, 200);
   assert.match(await page.text(), /market\.js/);
-  for (const name of ['market.js', 'market.css']) {
+  for (const name of ['market.js', 'market.css', 'connected.css', 'basket.svg', 'vazirmatn.woff2']) {
     assert.equal((await fetch(c.origin + '/' + name)).status,200);
   }
   assert.equal((await fetch(c.origin + '/app.js')).status,404);

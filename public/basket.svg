@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 232" fill="none">
+ <circle cx="184" cy="114" r="106" fill="#cbdcc3"/>
+ <ellipse cx="176" cy="205" rx="140" ry="10" fill="#b3c8ad"/>
+ <g transform="rotate(-25 119 120)">
+  <rect x="94" y="12" width="48" height="152" rx="24" fill="#d58c45"/>
+  <path d="M96 45Q108 30 130 34Q118 49 96 45M94 74Q112 57 133 63Q116 77 94 74M94 103Q110 87 132 92Q115 108 94 103" fill="#ffda91"/>
+ </g>
+ <path d="M200 141Q209 70 274 34Q282 88 200 141" fill="#32694b"/>
+ <path d="M215 133Q258 70 306 84Q288 122 215 133" fill="#629465"/>
+ <path d="M225 116Q199 85 213 49Q247 74 225 116" fill="#7fa36a"/>
+ <circle cx="170" cy="96" r="34" fill="#eaac39"/>
+ <path d="M172 66q-5-29-34-24q6 23 34 24" fill="#336c4c"/>
+ <g transform="rotate(10 238 120)">
+  <rect x="211" y="91" width="55" height="69" rx="13" fill="#9b3e31"/>
+  <rect x="209" y="84" width="59" height="13" rx="4" fill="#ffefd0"/>
+  <path d="M221 87v7m10-7v7m10-7v7m10-7v7" stroke="#d7bb8d" stroke-width="3"/>
+ </g>
+ <path d="M73 122H287L269 193Q267 204 253 204H106Q93 204 90 193Z" fill="#275b42"/>
+ <path d="M105 141l8 43m18-43l5 43m19-43l2 43m23-43v43m23-43l-2 43m26-43l-5 43m30-43l-8 43" stroke="#7fab83" stroke-width="8" stroke-linecap="round"/>
+ <rect x="62" y="110" width="236" height="22" rx="10" fill="#18432f"/>
+ <path d="M122 121L181 45L240 121" stroke="#fff1d2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="122" cy="121" r="4" fill="#b97738"/><circle cx="240" cy="121" r="4" fill="#b97738"/>
+ <path d="M42 81v22m-11-11h22m246-69v16m-8-8h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</svg>

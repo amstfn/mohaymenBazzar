@@ -6,6 +6,9 @@ import { AccountError, authenticate, digest, lifetime, member, profile, randomTo
 import { listingService } from './listings.mjs';
 
 const assets = new Map([
+  ['/connected.css', ['connected.css', 'text/css']],
+  ['/basket.svg', ['basket.svg', 'image/svg+xml']],
+  ['/vazirmatn.woff2', ['../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2', 'font/woff2']],
   ['/market', ['market.html', 'text/html']],
   ['/market.css', ['market.css', 'text/css']],
   ['/market.js', ['market.js', 'text/javascript']],
@@ -71,7 +74,7 @@ export function createAccountServer(db) {
     if (method === 'GET' && assets.has(url)) {
       const [file, type] = assets.get(url);
       const bytes = await readFile(new URL('./public/' + file, import.meta.url));
-      return res.writeHead(200, {'Content-Type': type + '; charset=utf-8'}).end(bytes);
+      return res.writeHead(200, {'Content-Type': type.startsWith('text/') ? type + '; charset=utf-8' : type}).end(bytes);
     }
     if (method === 'GET' && url === '/healthz') return res.end('ok');
     const [path, query] = url.split(/\?(.*)/s, 2);

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بازارچهٔ همکاران</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/connected.css">
   <link rel="stylesheet" href="/market.css">
   <script defer src="/market.js"></script>
 </head>
@@ -12,9 +13,12 @@
   <a class="skip" href="#main">رفتن به محتوای اصلی</a>
   <header class="site-header">
     <div class="shell header-layout">
-      <a class="brand" href="/market"><span class="brand-mark" aria-hidden="true">⌂</span>بازارچهٔ همکاران</a>
+      <a class="brand" href="/market"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h18l-2 11H5zM7 9l4-6m6 6-4-6M9 13v3m6-3v3"/></svg></span>بازارچهٔ همکاران</a>
       <nav class="actions" aria-label="بازارچه">
-        <a class="button secondary" href="/">حساب کاربری</a>
+        <a class="account-link" href="/" title="حساب کاربری">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg>
+          <span class="sr-only">حساب کاربری</span><bdi id="account-name"></bdi><small id="account-role"></small>
+        </a>
         <button id="mode" class="button secondary" aria-pressed="false" hidden>آگهی‌های من</button>
         <button id="create" class="button primary" hidden>＋ ثبت آگهی</button>
       </nav>
@@ -22,23 +26,27 @@
   </header>
   <main class="shell" id="main">
     <div class="hero">
-      <p class="eyebrow">بازارچهٔ داخلی</p>
-      <h1>از همکارها بخر،<br>به همکارها بفروش</h1>
+      <img class="basket" src="/basket.svg" alt="">
+      <h1>همکارت چی می‌فروشه؟</h1>
       <div class="search">
         <label for="search" class="sr-only">جست‌وجو در عنوان آگهی</label>
-        <span aria-hidden="true">⌕</span>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input id="search" type="search" placeholder="جست‌وجو در عنوان آگهی" maxlength="100" disabled>
       </div>
     </div>
     <section class="catalog" aria-labelledby="catalog-title">
       <div class="catalog-top">
-        <h2 id="catalog-title" tabindex="-1">تازه‌ترین آگهی‌ها</h2>
+        <div class="catalog-label"><h2 id="catalog-title" tabindex="-1">تازه‌ترین آگهی‌ها</h2>
+          <small id="result-count" role="status"></small>
+        </div>
         <div class="filters" id="filters" role="group" aria-label="دسته‌بندی"></div>
       </div>
+      <button id="reset-filters" type="button" hidden>پاک کردن جست‌وجو و فیلترها ×</button>
       <noscript>برای نمایش آگهی‌ها جاوااسکریپت مرورگر را فعال کنید.</noscript>
       <p id="notice" role="status"></p>
       <div id="listings" class="grid"></div>
       <p id="status" role="status">در حال بارگذاری…</p>
+      <button id="empty-action" class="button primary" hidden>ثبت اولین آگهی</button>
       <button id="more" class="button secondary" hidden>نمایش بیشتر</button>
     </section>
   </main>
@@ -53,6 +61,7 @@
         <button id="edit" class="button primary">ویرایش آگهی</button>
         <button id="archive" class="button secondary">بایگانی</button>
       </div>
+      <button id="retry-detail" type="button" class="button secondary" hidden>دریافت دوبارهٔ آگهی</button>
       <p id="detail-error" class="error" role="alert"></p>
       <section id="comments" class="comments" aria-labelledby="comments-title" hidden>
         <h3 id="comments-title">نظرها و سؤال‌ها</h3>
@@ -77,16 +86,16 @@
     <div class="dialog-wrap">
       <button class="close button secondary" aria-label="بستن فرم">×</button>
       <h2 id="editor-title"></h2>
-      <form id="listing-form" method="post">
+      <form id="listing-form" method="post" novalidate>
         <label for="title">عنوان آگهی</label>
-        <input id="title" maxlength="100" required>
+        <input id="title" aria-describedby="title-error" maxlength="100" required><small class="error" id="title-error"></small>
         <label for="category">دسته‌بندی</label>
         <select id="category" required></select>
         <label for="description">توضیحات</label>
-        <textarea id="description" rows="4" maxlength="2000" required></textarea>
+        <textarea id="description" aria-describedby="description-error" rows="4" maxlength="2000" required></textarea><small class="error" id="description-error"></small>
         <div class="form-pair">
-          <div><label for="price">قیمت (تومان)</label><input id="price" inputmode="numeric" required></div>
-          <div><label for="stock">موجودی</label><input id="stock" inputmode="numeric" required></div>
+          <div><label for="price">قیمت (تومان)</label><input id="price" aria-describedby="price-error" inputmode="numeric" required><small class="error" id="price-error"></small></div>
+          <div><label for="stock">موجودی</label><input id="stock" aria-describedby="stock-error" inputmode="numeric" required><small class="error" id="stock-error"></small></div>
         </div>
         <small>برای کالای ناموجود، موجودی را صفر بگذارید.</small>
         <label for="photos">عکس‌های آگهی <small>(اختیاری)</small></label>
@@ -94,7 +103,7 @@
         <button type="button" class="button secondary" id="add-photos" aria-describedby="photo-help photo-status">افزودن عکس</button>
         <input hidden id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help photo-status">
         <div id="preview"></div>
-        <small id="photo-status" role="status" role="status"></small>
+        <small id="photo-status" role="status"></small>
         <div class="actions">
           <button type="button" class="button secondary" id="undo-photos" hidden>لغو تغییر عکس‌ها</button>
           <button type="button" class="button secondary" id="clear-photos" hidden>حذف همهٔ عکس‌ها</button>
