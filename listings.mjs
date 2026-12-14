@@ -116,7 +116,7 @@ export function listingService(db) {
     if (!allowed) throw missing();
   }
 
-  function savePhotos(user, id, input, photos) {
+  function savePhotos(user, id, input, photos, keep) {
     db.exec('BEGIN IMMEDIATE');
     try {
       if (id == null) {
@@ -125,11 +125,18 @@ export function listingService(db) {
         requireOwner(user,id);
         if (input) update(user,id,input);
       }
+      const read = db.prepare('SELECT image FROM listing_photos WHERE listing_id=? AND id=?');
+      const retained = keep.map(photoId => {
+        const row = read.get(id,photoId);
+        if (!row) invalid('عکس قبلی پیدا نشد. آگهی را دوباره باز کنید.');
+        return row.image;
+      });
       db.prepare(`DELETE FROM listing_photos WHERE listing_id=? AND EXISTS
         (SELECT 1 FROM listings WHERE id=? AND seller_id=? AND archived_at IS NULL)`)
         .run(id,id,user.id);
       const insert = db.prepare('INSERT INTO listing_photos(id,listing_id,position,image) VALUES (?,?,?,?)');
-      photos.forEach((bytes,index) => insert.run(randomInt(1,2**48),id,index+1,bytes));
+      retained.forEach((bytes,index) => insert.run(keep[index],id,index+1,bytes));
+      photos.forEach((bytes,index) => insert.run(randomInt(1,2**48),id,keep.length+index+1,bytes));
       const saved = detail(user,id);
       db.exec('COMMIT');
       return saved;

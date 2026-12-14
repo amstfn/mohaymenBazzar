@@ -31,7 +31,10 @@ async function api(path, method = "GET", data, photos = null) {
   if (photos !== null) {
     body = new FormData();
     body.append("listing", JSON.stringify(data));
-    for (const file of photos) body.append("photos", file);
+    if (method === "PATCH") {
+      body.append("keepPhotoIds", JSON.stringify(photos.filter(entry => entry.id).map(entry => entry.id)));
+    }
+    for (const entry of photos) if (entry.file) body.append("photos", entry.file);
   } else if (data) {
     headers["Content-Type"] = "application/json";
   }
@@ -165,12 +168,17 @@ async function showDetail(id) {
   byId("content").replaceChildren();
   byId("owner").hidden = true;
   byId("detail-error").textContent = "";
+  byId("photo-access").hidden = true;
   detail.showModal();
   try {
     const item = await api("listings/" + id);
     if (version !== detailVersion || !detail.open) return;
     byId("detail-title").textContent = item.title;
     gallery(item);
+    const access = byId("photo-access");
+    access.hidden = !item.photoIds?.length;
+    access.textContent = item.archived ? "این آگهی بایگانی شده و فقط شما می‌توانید عکس‌هایش را ببینید." :
+      "همهٔ اعضای واردشده عکس‌ها را می‌بینند. فقط فروشندهٔ این آگهی می‌تواند آن‌ها را تغییر دهد.";
     const contact = element("p", "شناسهٔ فروشنده ");
     contact.append(element("bdi", item.contact_ref || "ثبت نشده"));
     byId("content").append(element("p", summary(item), "muted"), price(item),
@@ -199,85 +207,103 @@ function integer(value) {
   return /^\d+$/.test(digits) ? Number(digits) : NaN;
 }
 
-// null preserves the saved collection. An empty array confirms removal.
 function photoPicker(item) {
   const input = byId("photos");
-  const original = photoUrls(item);
+  const add = byId("add-photos");
   const undo = byId("undo-photos");
   const clear = byId("clear-photos");
   const status = byId("photo-status");
-  let selected = null;
-  let previews = [];
-  let generation = 0;
+  const original = photoUrls(item).map((src,i) => ({src, id:item.photoIds[i]}));
+  let entries = [...original];
   let checking = false;
+  let closed = false;
 
-  function release() {
-    generation++;
-    for (const url of previews) URL.revokeObjectURL(url);
-    previews = [];
-    input.value = "";
+  function changed() {
+    return entries.length !== original.length || entries.some((entry,i) => entry !== original[i]);
   }
 
-  function show(files, urls, text) {
-    release();
-    selected = files;
-    previews = urls;
-    const sources = files === null ? original : urls;
-    byId("preview").replaceChildren(...sources.map((src, index) =>
-      picture(src, index ? "عکس " + formatter.format(index + 1) : "عکس اصلی")));
-    status.textContent = text;
-    undo.hidden = files === null;
-    clear.hidden = !original.length || files?.length === 0;
-    checking = false;
-    byId("save").disabled = false;
+  function render() {
+    add.hidden = entries.length === 3;
+    add.disabled = byId("save").disabled = checking;
+    undo.hidden = !changed();
+    clear.hidden = !entries.length;
+    clear.disabled = undo.disabled = checking;
+    status.textContent = checking ? "در حال بررسی عکس‌ها…" :
+      formatter.format(entries.length) + " از ۳ عکس" + (changed() ? " · تغییرات با ذخیرهٔ آگهی اعمال می‌شوند." : "");
+    byId("preview").replaceChildren(...entries.map((entry,i) => {
+      const tile = element("div", "");
+      const label = i === 0 ? "عکس اصلی" : "عکس " + formatter.format(i+1);
+      const remove = element("button", "حذف");
+      remove.type = "button";
+      remove.disabled = checking;
+      remove.setAttribute("aria-label", "حذف " + label);
+      remove.onclick = () => {
+        replace(entries.filter(other => other !== entry));
+        add.focus();
+      };
+      tile.append(picture(entry.src, label), remove);
+      return tile;
+    }));
   }
 
-  function reset() {
-    show(null, [], original.length ? "عکس‌های فعلی حفظ می‌شوند." : "");
-  }
-
-  undo.onclick = reset;
-  clear.onclick = () => {
-    if (confirm("با ذخیرهٔ این آگهی همهٔ عکس‌ها حذف شوند؟")) {
-      show([], [], "با ذخیره، همهٔ عکس‌های آگهی حذف می‌شوند.");
+  function replace(next) {
+    for (const entry of entries) {
+      if (entry.file && !next.includes(entry)) URL.revokeObjectURL(entry.src);
     }
+    entries = next;
+    byId("listing-error").textContent = "";
+    render();
+  }
+
+  add.onclick = () => input.click();
+  undo.onclick = () => replace([...original]);
+  clear.onclick = () => {
+    if (confirm("با ذخیرهٔ این آگهی همهٔ عکس‌ها حذف شوند؟")) replace([]);
   };
   input.onchange = async () => {
     const files = Array.from(input.files);
-    if (!files.length) return;
-    const version = ++generation;
-    const urls = [];
+    input.value = "";
+    if (!files.length || checking) return;
     checking = true;
-    byId("save").disabled = true;
-    status.textContent = "در حال بررسی عکس‌ها…";
+    render();
     byId("listing-error").textContent = "";
+    const pending = [];
     try {
-      if (files.length > 3 || files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-        || !file.size || file.size > 5 * 1024 * 1024)) {
-        throw new Error("حداکثر ۳ عکس با قالب و حجم مجاز انتخاب کنید.");
-      }
+      if (entries.length + files.length > 3) throw new Error("حداکثر ۳ عکس مجاز است. عکس‌های قبلی حفظ شدند.");
       for (const file of files) {
-        const url = URL.createObjectURL(file);
-        urls.push(url);
-        const image = picture(url, "");
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+            !file.size || file.size > 5 * 1024 * 1024) throw new Error("قالب یا حجم عکس مجاز نیست.");
+        const src = URL.createObjectURL(file);
+        pending.push({src,file});
+        const image = picture(src, "");
         await image.decode();
-        if (version !== generation) return;
-        if (image.naturalWidth * image.naturalHeight > 16000000) {
-          throw new Error("ابعاد هر عکس باید حداکثر ۱۶ مگاپیکسل باشد.");
+        if (closed) return;
+        if (image.naturalWidth * image.naturalHeight > 16000000 ||
+            Math.max(image.naturalWidth,image.naturalHeight) > 16384) {
+          throw new Error("ابعاد عکس بیش از حد مجاز است.");
         }
       }
-      show(files, urls, "عکس‌های انتخابی پس از ذخیره نمایش داده می‌شوند.");
+      entries.push(...pending);
+      pending.length = 0;
     } catch (error) {
-      if (version !== generation) return;
-      reset();
-      byId("listing-error").textContent = error.name === "Error" ? error.message : "عکس قابل خواندن نیست.";
+      if (!closed) byId("listing-error").textContent = error.name === "Error" ? error.message : "عکس قابل خواندن نیست.";
     } finally {
-      if (urls !== previews) for (const url of urls) URL.revokeObjectURL(url);
+      for (const entry of pending) URL.revokeObjectURL(entry.src);
+      checking = false;
+      if (!closed) render();
     }
   };
-  editor.onclose = release;
-  reset();
-  return { get files() { return selected; }, get checking() { return checking; } };
+  editor.onclose = () => {
+    closed = true;
+    for (const entry of entries) if (entry.file) URL.revokeObjectURL(entry.src);
+    entries = [];
+    byId("preview").replaceChildren();
+  };
+  render();
+  return {
+    get files() { return changed() ? entries : null; },
+    get checking() { return checking; },
+  };
 }
 
 function edit(item) {

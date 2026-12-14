@@ -113,8 +113,8 @@ export function createAccountServer(db) {
         if (uploads >= 2) throw new AccountError(429, 'کمی بعد دوباره تلاش کنید.');
         uploads++;
         try {
-          const {input, photos} = await upload(req, Boolean(media));
-          return json(res, listings.savePhotos(currentSeller(),id,input,photos), id ? 200 : 201);
+          const {input, photos, keep} = await upload(req, Boolean(media));
+          return json(res, listings.savePhotos(currentSeller(),id,input,photos,keep), id ? 200 : 201);
         } finally { uploads--; }
       }
       if (media) throw new AccountError(415, 'فایل‌ها را با فرم عکس ارسال کنید.');

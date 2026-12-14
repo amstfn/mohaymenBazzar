@@ -157,3 +157,65 @@ test('photo IDs belong to one listing, text edits preserve them and SQLite backu
     assert.deepEqual(copy.prepare('SELECT * FROM listing_photos').all(), original);
   } finally { copy.close(); }
 });
+
+test('adding to saved photos keeps original bytes and cannot reuse other listing IDs', async t => {
+  const c = await setup(t);
+  const owner = await c.register('Studio',true);
+  const file = await image('png');
+  const create = async () => (await c.request('listings',201,owner,form([file],sample))).data;
+  const first = await create();
+  const second = await create();
+  const path = 'listings/' + first.id;
+  const patch = (ids, files, status) => {
+    const body = form(files,{stock:2});
+    body.append('keepPhotoIds',JSON.stringify(ids));
+    return c.request(path,status,owner,body,'PATCH');
+  };
+  const old = c.db.prepare('SELECT image FROM listing_photos WHERE id=?').get(first.photoIds[0]);
+  const {data} = await patch(first.photoIds,[file],200);
+  assert.equal(data.photoIds.length,2);
+  assert.equal(data.photoIds[0],first.photoIds[0]);
+  assert.deepEqual(c.db.prepare('SELECT image FROM listing_photos WHERE id=?').get(first.photoIds[0]),old);
+  await patch(second.photoIds,[],422);
+  await patch(data.photoIds,[file,file],422);
+  await patch([data.photoIds[0],data.photoIds[0]],[],422);
+  assert.deepEqual((await c.request(path,200,owner)).data.photoIds,data.photoIds);
+  const remaining = await patch([data.photoIds[1]],[],200);
+  assert.deepEqual(remaining.data.photoIds,[data.photoIds[1]]);
+});
+
+test('picker accumulates separate selections, preserves them on overflow and removes one', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { runInNewContext } = await import('node:vm');
+  const source = readFileSync(new URL('./public/market.js',import.meta.url),'utf8');
+  function node() {
+    return {children:[], append(...children){this.children.push(...children);},
+      replaceChildren(...children){this.children=children;}, setAttribute(){}, focus(){},
+      decode:async()=>{}, naturalWidth:20, naturalHeight:10};
+  }
+  const elements = new Map();
+  function get(id) {
+    if (!elements.has(id)) elements.set(id,node());
+    return elements.get(id);
+  }
+  const picker = runInNewContext(source.replace(/start\(\);\s*$/, 'photoPicker()'), {
+    document:{getElementById:get, createElement:node}, URL,
+  });
+  const input = get('photos');
+  const file = await image('png');
+  for (const count of [1,2,3,3]) {
+    input.files = [file];
+    await input.onchange();
+    assert.equal(get('preview').children.length,count);
+    assert.equal(picker.files.length,count);
+  }
+  assert.ok(get('listing-error').textContent);
+  get('preview').children[1].children[1].onclick();
+  assert.equal(picker.files.length,2);
+  get('undo-photos').onclick();
+  assert.equal(picker.files,null);
+  input.files = [file,file,file];
+  await input.onchange();
+  assert.equal(picker.files.length,3);
+  get('editor').onclose();
+});

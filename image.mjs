@@ -40,14 +40,16 @@ async function readForm(req) {
   let parser;
   try {
     parser = busboy({headers:req.headers, limits:{
-      files:3, fields:1, parts:5, fileSize:fileLimit+1, fieldSize:8193,
+      files:3, fields:2, parts:6, fileSize:fileLimit+1, fieldSize:8193,
     }});
   } catch { throw badForm(); }
   const files = [];
-  let listing, failure;
+  let listing, retained, failure;
   parser.on('field', (name, value, info) => {
-    if (name !== 'listing' || info.valueTruncated) failure = badForm();
-    listing = value;
+    if (info.valueTruncated) failure = badForm();
+    else if (name === 'listing' && listing === undefined) listing = value;
+    else if (name === 'keepPhotoIds' && retained === undefined) retained = value;
+    else failure = badForm();
   });
   for (const event of ['filesLimit','fieldsLimit','partsLimit']) {
     parser.on(event, () => { failure = badForm(); });
@@ -75,11 +77,19 @@ async function readForm(req) {
     await done;
   } finally { parser.destroy(); }
   if (failure) throw failure;
-  return {files, listing};
+  return {files, listing, retained};
 }
 
 export async function upload(req, photosOnly) {
-  const {files, listing} = await readForm(req);
+  const {files, listing, retained} = await readForm(req);
+  let keep = [];
+  if (retained !== undefined) {
+    if (req.method !== 'PATCH') throw badForm();
+    try { keep = JSON.parse(retained); } catch { throw badForm(); }
+    if (!Array.isArray(keep) || keep.length + files.length > 3 ||
+        !keep.every(id => Number.isSafeInteger(id) && id > 0) ||
+        new Set(keep).size !== keep.length) throw badForm();
+  }
   let input;
   if (photosOnly) {
     if (listing !== undefined) throw badForm();
@@ -89,5 +99,5 @@ export async function upload(req, photosOnly) {
   }
   const photos = [];
   for (const file of files) photos.push(await toWebp(Buffer.concat(file.chunks),file.type));
-  return {input, photos};
+  return {input, photos, keep};
 }

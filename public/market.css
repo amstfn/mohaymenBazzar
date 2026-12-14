@@ -44,10 +44,11 @@ button:disabled { opacity: .6; cursor: wait; }
 .photo-row button { padding: 2px; border: 2px solid transparent; background: var(--paper); }
 .photo-row button[aria-pressed="true"] { border-color: var(--forest); }
 .photo-row button img { border-radius: 6px; width: 100%; height: 100%; object-fit: cover; display: block; }
-#photos { margin-block: .5rem; font-size: .88rem; }
-#photos::file-selector-button {
-  background: var(--sage); color: var(--forest); border: none; border-radius: 6px;
-  padding: .5rem; margin-inline-end: .6rem; font: inherit; cursor: pointer;
-}
 #photo-status:not(:empty) { display: block; margin-block-end: .6rem; }
 #clear-photos { color: #962e20; }
+#add-photos { margin-block: .65rem; }
+#preview { display: flex; gap: .6rem; }
+#preview > div { width: min(30%, 105px); text-align: center; }
+#preview img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+#preview button { padding: .3rem; color: #962e20; background: none; border: 0; min-height: 44px; }
+#photo-access { font-size: .88rem; padding: .75rem; background: var(--sage); border-radius: 10px; }
