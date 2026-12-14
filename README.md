@@ -25,3 +25,22 @@ npm test
 - [قواعد و نقش عامل‌ها](AGENTS.md)
 
 - [پیشنهاد معماری فاز ۲A و معیار شروع ۲B](docs/phase-2a.md)
+
+## آماده‌سازی SQLite در فاز ۲B
+
+برای ابزار داخلی، رابط JavaScript و سرور Node.js فعلی حفظ می‌شوند. برای ساخت یا بررسی دیتابیس، یک پوشهٔ خصوصی و پایدار خارج از public و مخزن ایجاد کنید. مسیر مطلق فایل را بدهید. نمونه در PowerShell برای اجرای محلی است.
+
+```powershell
+$dir = Join-Path $HOME 'marketplace-data'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+npm run db:init -- (Join-Path $dir 'marketplace.sqlite')
+```
+
+در macOS یا Linux از این دستورها استفاده کنید.
+
+```sh
+mkdir -p "$HOME/marketplace-data"
+npm run db:init -- "$HOME/marketplace-data/marketplace.sqlite"
+```
+
+اجرای دوباره، ساختار نسخهٔ یک را بررسی می‌کند. فایل ناسازگار را حذف نکنید. مسیر و نسخه را بررسی کنید و پیش از هر اصلاح از فایل پشتیبان بگیرید. آزمون‌های npm test از فایل‌های موقت استفاده می‌کنند. npm start همچنان دموی موقت است و به این فایل وصل نمی‌شود.

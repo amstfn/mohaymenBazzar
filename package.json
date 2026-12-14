@@ -4,6 +4,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node server.mjs",
+    "db:init": "node db/init.mjs",
     "test": "node --test"
   }
 }
