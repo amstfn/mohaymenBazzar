@@ -71,6 +71,15 @@
           <div><label for="stock">موجودی</label><input id="stock" inputmode="numeric" required></div>
         </div>
         <small>برای کالای ناموجود، موجودی را صفر بگذارید.</small>
+        <label for="photos">عکس‌های آگهی <small>(اختیاری)</small></label>
+        <small id="photo-help">تا ۳ عکس JPEG، PNG یا WebP، هر کدام حداکثر ۵ مگابایت و ۱۶ مگاپیکسل. عکس اول روی کارت نمایش داده می‌شود. انتخاب جدید جای همهٔ عکس‌ها را می‌گیرد.</small>
+        <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help photo-status">
+        <div id="preview" class="photo-row"></div>
+        <small id="photo-status" role="status"></small>
+        <div class="actions">
+          <button type="button" class="button secondary" id="undo-photos" hidden>لغو تغییر عکس‌ها</button>
+          <button type="button" class="button secondary" id="clear-photos" hidden>حذف همهٔ عکس‌ها</button>
+        </div>
         <p id="listing-error" class="error" role="alert"></p>
         <button id="save" class="button primary">ثبت آگهی</button>
       </form>

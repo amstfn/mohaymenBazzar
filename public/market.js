@@ -25,11 +25,19 @@ function element(tag, text, className = "") {
   return node;
 }
 
-async function api(path, method = "GET", data) {
+async function api(path, method = "GET", data, photos = null) {
+  const headers = data ? { "X-CSRF-Token": user.csrf } : {};
+  let body = JSON.stringify(data);
+  if (photos !== null) {
+    body = new FormData();
+    body.append("listing", JSON.stringify(data));
+    for (const file of photos) body.append("photos", file);
+  } else if (data) {
+    headers["Content-Type"] = "application/json";
+  }
   const response = await fetch("/api/" + path, {
     method,
-    headers: data ? { "Content-Type": "application/json", "X-CSRF-Token": user.csrf } : {},
-    body: JSON.stringify(data),
+    headers, body,
   });
   if (response.status === 401) {
     location.replace("/");
@@ -54,11 +62,54 @@ function price(item) {
   return element("strong", formatter.format(item.price_toman) + " تومان", "price");
 }
 
+function photoUrls(item) {
+  return (item?.photoIds ?? []).map(id => "/api/listings/" + item.id + "/photos/" + id);
+}
+
+function picture(src, alt) {
+  const img = element("img", "");
+  img.alt = alt;
+  img.src = src;
+  return img;
+}
+
+function gallery(item) {
+  const urls = photoUrls(item);
+  if (!urls.length) return;
+  const view = picture(urls[0], item.title + "، عکس ۱");
+  view.className = "full-photo";
+  byId("content").append(view);
+  if (urls.length === 1) return;
+  const row = element("div", "", "photo-row");
+  urls.forEach((url, i) => {
+    const button = element("button", "");
+    const label = "عکس " + formatter.format(i + 1);
+    button.append(picture(url, label));
+    button.setAttribute("aria-pressed", String(i === 0));
+    button.onclick = () => {
+      view.src = url;
+      view.alt = item.title + "، " + label;
+      for (const option of row.children) option.setAttribute("aria-pressed", String(button === option));
+    };
+    row.append(button);
+  });
+  byId("content").append(row);
+}
+
 function card(item) {
   const article = element("article", "", "card");
   const art = element("div", "", "product-media is-fallback " + item.category);
   art.setAttribute("aria-hidden", "true");
-  art.append(element("span", categories[item.category][1]));
+  const cover = photoUrls(item)[0];
+  const fallback = element("span", categories[item.category][1]);
+  if (cover) {
+    const image = picture(cover, "");
+    image.loading = "lazy";
+    image.onerror = () => art.replaceChildren(fallback);
+    art.append(image);
+  } else {
+    art.append(fallback);
+  }
   const content = element("div", "", "card-content");
   const heading = element("h3", "");
   const button = element("button", item.title, "card-trigger");
@@ -119,6 +170,7 @@ async function showDetail(id) {
     const item = await api("listings/" + id);
     if (version !== detailVersion || !detail.open) return;
     byId("detail-title").textContent = item.title;
+    gallery(item);
     const contact = element("p", "شناسهٔ فروشنده ");
     contact.append(element("bdi", item.contact_ref || "ثبت نشده"));
     byId("content").append(element("p", summary(item), "muted"), price(item),
@@ -147,7 +199,89 @@ function integer(value) {
   return /^\d+$/.test(digits) ? Number(digits) : NaN;
 }
 
+// null preserves the saved collection. An empty array confirms removal.
+function photoPicker(item) {
+  const input = byId("photos");
+  const original = photoUrls(item);
+  const undo = byId("undo-photos");
+  const clear = byId("clear-photos");
+  const status = byId("photo-status");
+  let selected = null;
+  let previews = [];
+  let generation = 0;
+  let checking = false;
+
+  function release() {
+    generation++;
+    for (const url of previews) URL.revokeObjectURL(url);
+    previews = [];
+    input.value = "";
+  }
+
+  function show(files, urls, text) {
+    release();
+    selected = files;
+    previews = urls;
+    const sources = files === null ? original : urls;
+    byId("preview").replaceChildren(...sources.map((src, index) =>
+      picture(src, index ? "عکس " + formatter.format(index + 1) : "عکس اصلی")));
+    status.textContent = text;
+    undo.hidden = files === null;
+    clear.hidden = !original.length || files?.length === 0;
+    checking = false;
+    byId("save").disabled = false;
+  }
+
+  function reset() {
+    show(null, [], original.length ? "عکس‌های فعلی حفظ می‌شوند." : "");
+  }
+
+  undo.onclick = reset;
+  clear.onclick = () => {
+    if (confirm("با ذخیرهٔ این آگهی همهٔ عکس‌ها حذف شوند؟")) {
+      show([], [], "با ذخیره، همهٔ عکس‌های آگهی حذف می‌شوند.");
+    }
+  };
+  input.onchange = async () => {
+    const files = Array.from(input.files);
+    if (!files.length) return;
+    const version = ++generation;
+    const urls = [];
+    checking = true;
+    byId("save").disabled = true;
+    status.textContent = "در حال بررسی عکس‌ها…";
+    byId("listing-error").textContent = "";
+    try {
+      if (files.length > 3 || files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        || !file.size || file.size > 5 * 1024 * 1024)) {
+        throw new Error("حداکثر ۳ عکس با قالب و حجم مجاز انتخاب کنید.");
+      }
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        const image = picture(url, "");
+        await image.decode();
+        if (version !== generation) return;
+        if (image.naturalWidth * image.naturalHeight > 16000000) {
+          throw new Error("ابعاد هر عکس باید حداکثر ۱۶ مگاپیکسل باشد.");
+        }
+      }
+      show(files, urls, "عکس‌های انتخابی پس از ذخیره نمایش داده می‌شوند.");
+    } catch (error) {
+      if (version !== generation) return;
+      reset();
+      byId("listing-error").textContent = error.name === "Error" ? error.message : "عکس قابل خواندن نیست.";
+    } finally {
+      if (urls !== previews) for (const url of urls) URL.revokeObjectURL(url);
+    }
+  };
+  editor.onclose = release;
+  reset();
+  return { get files() { return selected; }, get checking() { return checking; } };
+}
+
 function edit(item) {
+  const photos = photoPicker(item);
   byId("editor-title").textContent = item ? "ویرایش آگهی" : "آگهی جدید";
   byId("save").textContent = item ? "ذخیرهٔ تغییرات" : "ثبت آگهی";
   byId("listing-error").textContent = "";
@@ -158,6 +292,7 @@ function edit(item) {
   byId("stock").value = item?.stock ?? "";
   byId("listing-form").onsubmit = event => {
     event.preventDefault();
+    if (photos.checking) return;
     const data = {
       title: byId("title").value.trim(),
       category: byId("category").value,
@@ -171,14 +306,14 @@ function edit(item) {
                  data.stock >= 0 && data.stock <= 10000)) {
       byId("listing-error").textContent = "قیمت باید بین ۱ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان و موجودی بین صفر تا ۱۰٬۰۰۰ باشد.";
     } else {
-      return save(editor, item?.id, data);
+      return save(editor, item?.id, data, photos.files);
     }
   };
   editor.showModal();
   byId("title").focus();
 }
 
-async function save(dialog, id, data) {
+async function save(dialog, id, data, photos = null) {
   if (saving) return;
   saving = true;
   const controls = dialog.querySelectorAll("button,input,textarea,select");
@@ -186,7 +321,7 @@ async function save(dialog, id, data) {
   const errorBox = byId(dialog === editor ? "listing-error" : "detail-error");
   errorBox.textContent = "در حال ذخیره…";
   try {
-    await api(id ? "listings/" + id : "listings", id ? "PATCH" : "POST", data);
+    await api(id ? "listings/" + id : "listings", id ? "PATCH" : "POST", data, photos);
     dialog.close();
     mine = true;
     category = "";

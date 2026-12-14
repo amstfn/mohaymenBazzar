@@ -1,3 +1,4 @@
+import { upload } from './image.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { AccountError, authenticate, digest, lifetime, member, profile, randomToken } from './accounts.mjs';
@@ -47,6 +48,7 @@ async function parseBody(req) {
 // Single-process, loopback-only pilot. Bound simultaneous password derivations.
 export function createAccountServer(db) {
   const listings = listingService(db);
+  let uploads = 0;
   const writes = new Map();
   function limitWrites(id) {
     const now = Date.now();
@@ -71,28 +73,53 @@ export function createAccountServer(db) {
     }
     if (method === 'GET' && url === '/healthz') return res.end('ok');
     const [path, query] = url.split(/\?(.*)/s, 2);
+    const media = /^\/api\/listings\/([1-9]\d*)\/photos(?:\/([1-9]\d*))?$/.exec(path);
     const item = /^\/api\/listings\/([1-9]\d*)$/.exec(path);
-    if (path === '/api/listings' || path === '/api/me/listings' || item) {
+    if (path === '/api/listings' || path === '/api/me/listings' || item || media) {
       const current = () => {
         const row = member(db, token);
         if (!row) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
         return row;
       };
       const user = current();
-      const id = item && Number(item[1]);
-      if (item && !Number.isSafeInteger(id)) throw new AccountError(404, 'آگهی پیدا نشد.');
-      if (method === 'GET') {
+      const resource = item || media;
+      const id = resource && Number(resource[1]);
+      if (resource && !Number.isSafeInteger(id)) throw new AccountError(404, 'آگهی پیدا نشد.');
+      if (media && method === 'GET' && media[2]) {
+        const photoId = Number(media[2]);
+        if (!Number.isSafeInteger(photoId)) throw new AccountError(404, 'عکس پیدا نشد.');
+        const bytes = listings.photo(user,id,photoId);
+        return res.writeHead(200, {'Content-Type':'image/webp','Content-Length':bytes.length,
+          'Cross-Origin-Resource-Policy':'same-origin'}).end(bytes);
+      }
+      if (!media && method === 'GET') {
         return json(res, item ? listings.detail(user, id) :
           listings.list(user, new URLSearchParams(query), path === '/api/me/listings'));
       }
-      if (!(method === 'POST' && path === '/api/listings') && !(method === 'PATCH' && item)) {
+      if (!(method === 'POST' && path === '/api/listings') && !(method === 'PATCH' && item)
+          && !(method === 'PUT' && media && !media[2])) {
         throw new AccountError(405, 'عملیات مجاز نیست.');
       }
       checkWrite(req, origin, profile(user, token).csrf);
       limitWrites(user.id);
+      function currentSeller() {
+        const seller = current();
+        if (!seller.can_sell) throw new AccountError(403, 'فقط فروشنده اجازهٔ تغییر آگهی دارد.');
+        return seller;
+      }
+      const actor = currentSeller();
+      if (id) listings.requireOwner(actor,id);
+      if (req.headers['content-type']?.split(';')[0] === 'multipart/form-data') {
+        if (uploads >= 2) throw new AccountError(429, 'کمی بعد دوباره تلاش کنید.');
+        uploads++;
+        try {
+          const {input, photos} = await upload(req, Boolean(media));
+          return json(res, listings.savePhotos(currentSeller(),id,input,photos), id ? 200 : 201);
+        } finally { uploads--; }
+      }
+      if (media) throw new AccountError(415, 'فایل‌ها را با فرم عکس ارسال کنید.');
       const input = await parseBody(req);
-      const seller = current();
-      if (!seller.can_sell) throw new AccountError(403, 'فقط فروشنده اجازهٔ تغییر آگهی دارد.');
+      const seller = currentSeller();
       return item ? json(res, listings.update(seller, id, input)) :
         json(res, listings.create(seller, input), 201);
     }
@@ -131,7 +158,7 @@ export function createAccountServer(db) {
 
   return createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     handle(req, res).catch(error => {

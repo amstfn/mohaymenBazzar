@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { AccountError } from './accounts.mjs';
 
 const categories = new Set(['food', 'handmade', 'personal']);
@@ -36,10 +37,11 @@ function values(input, partial) {
 }
 
 const summary = `l.id, l.title, l.category, l.price_toman, l.stock, m.display_name AS seller,
-  l.seller_id = ? AS mine, l.archived_at IS NOT NULL AS archived`;
+  l.seller_id = ? AS mine, l.archived_at IS NOT NULL AS archived,
+  (SELECT json_group_array(id ORDER BY position) FROM listing_photos WHERE listing_id=l.id) AS photoIds`;
 const source = 'FROM listings l JOIN members m ON m.id=l.seller_id AND m.active=1';
 function present(row) {
-  return {...row, mine: Boolean(row.mine), archived: Boolean(row.archived)};
+  return {...row, photoIds: JSON.parse(row.photoIds), mine: Boolean(row.mine), archived: Boolean(row.archived)};
 }
 
 export function listingService(db) {
@@ -98,5 +100,44 @@ export function listingService(db) {
     if (!result.changes) throw missing();
     return detail(user,id);
   }
-  return {list,detail,create,update};
+  function photo(user, id, photoId) {
+    const row = db.prepare(`SELECT p.image FROM listing_photos p
+      JOIN listings l ON l.id=p.listing_id JOIN members m ON m.id=l.seller_id
+      WHERE p.id=? AND l.id=? AND m.active=1 AND (l.archived_at IS NULL OR l.seller_id=?)`)
+      .get(photoId,id,user.id);
+    if (!row) throw missing();
+    return row.image;
+  }
+
+  function requireOwner(user, id) {
+    const allowed = db.prepare(`SELECT 1 FROM listings l JOIN members m ON m.id=l.seller_id
+      WHERE l.id=? AND l.seller_id=? AND l.archived_at IS NULL AND m.active=1 AND m.can_sell=1`)
+      .get(id,user.id);
+    if (!allowed) throw missing();
+  }
+
+  function savePhotos(user, id, input, photos) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (id == null) {
+        id = create(user,input).id;
+      } else {
+        requireOwner(user,id);
+        if (input) update(user,id,input);
+      }
+      db.prepare(`DELETE FROM listing_photos WHERE listing_id=? AND EXISTS
+        (SELECT 1 FROM listings WHERE id=? AND seller_id=? AND archived_at IS NULL)`)
+        .run(id,id,user.id);
+      const insert = db.prepare('INSERT INTO listing_photos(id,listing_id,position,image) VALUES (?,?,?,?)');
+      photos.forEach((bytes,index) => insert.run(randomInt(1,2**48),id,index+1,bytes));
+      const saved = detail(user,id);
+      db.exec('COMMIT');
+      return saved;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  return {list,detail,create,update,photo,requireOwner,savePhotos};
 }

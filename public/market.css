@@ -32,3 +32,22 @@ button:disabled { opacity: .6; cursor: wait; }
   .hero { background: var(--sage); }
   .product-media { aspect-ratio: 3; }
 }
+.full-photo {
+  width: 100%; height: clamp(180px, 40svh, 380px); object-fit: contain;
+  background: var(--paper); border-radius: 12px; margin-block: .75rem; display: block;
+}
+.photo-row { display: flex; gap: .65rem; margin-block: .75rem; }
+.photo-row:empty { display: none; }
+.photo-row button, .photo-row > img {
+  width: min(27%, 86px); aspect-ratio: 1; border-radius: 10px; object-fit: cover;
+}
+.photo-row button { padding: 2px; border: 2px solid transparent; background: var(--paper); }
+.photo-row button[aria-pressed="true"] { border-color: var(--forest); }
+.photo-row button img { border-radius: 6px; width: 100%; height: 100%; object-fit: cover; display: block; }
+#photos { margin-block: .5rem; font-size: .88rem; }
+#photos::file-selector-button {
+  background: var(--sage); color: var(--forest); border: none; border-radius: 6px;
+  padding: .5rem; margin-inline-end: .6rem; font: inherit; cursor: pointer;
+}
+#photo-status:not(:empty) { display: block; margin-block-end: .6rem; }
+#clear-photos { color: #962e20; }
