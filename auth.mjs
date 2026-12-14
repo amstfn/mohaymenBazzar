@@ -1,8 +1,12 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { AccountError, authenticate, digest, lifetime, member, profile, randomToken } from './accounts.mjs';
+import { listingService } from './listings.mjs';
 
 const assets = new Map([
+  ['/market', ['market.html', 'text/html']],
+  ['/market.css', ['market.css', 'text/css']],
+  ['/market.js', ['market.js', 'text/javascript']],
   ['/', ['auth.html', 'text/html']],
   ['/auth.css', ['auth.css', 'text/css']],
   ['/styles.css', ['styles.css', 'text/css']],
@@ -42,19 +46,56 @@ async function parseBody(req) {
 
 // Single-process, loopback-only pilot. Bound simultaneous password derivations.
 export function createAccountServer(db) {
+  const listings = listingService(db);
+  const writes = new Map();
+  function limitWrites(id) {
+    const now = Date.now();
+    const recent = (writes.get(id) || []).filter(time => time > now - 60000);
+    if (recent.length >= 30) throw new AccountError(429, 'کمی بعد دوباره تلاش کنید.');
+    writes.set(id, [...recent, now]);
+  }
   let inFlight = 0;
   let attempts = [];
   async function handle(req, res) {
     const {url, method} = req;
     const origin = 'http://127.0.0.1:' + req.socket.localPort;
     if ('http://' + req.headers.host !== origin) throw new AccountError(403, 'میزبان نامعتبر است.');
+    const token = cookie(req, '__Host-market');
+    if (method === 'GET' && url === '/market' && !member(db, token)) {
+      return res.writeHead(303, {Location:'/'}).end();
+    }
     if (method === 'GET' && assets.has(url)) {
       const [file, type] = assets.get(url);
       const bytes = await readFile(new URL('./public/' + file, import.meta.url));
       return res.writeHead(200, {'Content-Type': type + '; charset=utf-8'}).end(bytes);
     }
     if (method === 'GET' && url === '/healthz') return res.end('ok');
-    const token = cookie(req, '__Host-market');
+    const [path, query] = url.split(/\?(.*)/s, 2);
+    const item = /^\/api\/listings\/([1-9]\d*)$/.exec(path);
+    if (path === '/api/listings' || path === '/api/me/listings' || item) {
+      const current = () => {
+        const row = member(db, token);
+        if (!row) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
+        return row;
+      };
+      const user = current();
+      const id = item && Number(item[1]);
+      if (item && !Number.isSafeInteger(id)) throw new AccountError(404, 'آگهی پیدا نشد.');
+      if (method === 'GET') {
+        return json(res, item ? listings.detail(user, id) :
+          listings.list(user, new URLSearchParams(query), path === '/api/me/listings'));
+      }
+      if (!(method === 'POST' && path === '/api/listings') && !(method === 'PATCH' && item)) {
+        throw new AccountError(405, 'عملیات مجاز نیست.');
+      }
+      checkWrite(req, origin, profile(user, token).csrf);
+      limitWrites(user.id);
+      const input = await parseBody(req);
+      const seller = current();
+      if (!seller.can_sell) throw new AccountError(403, 'فقط فروشنده اجازهٔ تغییر آگهی دارد.');
+      return item ? json(res, listings.update(seller, id, input)) :
+        json(res, listings.create(seller, input), 201);
+    }
     if (method === 'GET' && url === '/api/csrf') {
       const csrf = randomToken();
       setCookie(res, '__Host-form', csrf, 600);
@@ -96,7 +137,9 @@ export function createAccountServer(db) {
     handle(req, res).catch(error => {
       const known = error instanceof AccountError;
       const status = known ? error.status : 500;
-      json(res, {error:{code:'AUTH_' + status, message:known ? error.message : 'خطای داخلی سرور.'}}, status);
+      const prefix = req.url.startsWith('/api/listings') || req.url.startsWith('/api/me/listings')
+        ? 'LISTING_' : 'AUTH_';
+      json(res, {error: {code: prefix + status, message: known ? error.message : 'خطای داخلی سرور.'}}, status);
     });
   });
 }

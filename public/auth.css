@@ -27,3 +27,4 @@ small { display: block; margin-top: .3rem; color: var(--muted); }
 button:disabled { opacity: .65; cursor: wait; }
 #error { color: #962e17; margin-bottom: 0; }
 p:empty { display: none; }
+.enter { width: 100%; text-decoration: none; }

@@ -121,3 +121,21 @@ test('excessive attempts are rate limited', async t => {
   for (let n=0; n<20; n++) assert.equal((await c.post('login',{})).status,422);
   assert.equal((await c.post('login',{})).status,429);
 });
+
+test('connected account links to the real catalog and protects it from guests', async t => {
+  const c = await setup(t);
+  const account = await (await fetch(c.origin)).text();
+  assert.match(account, /href="\/market"/);
+  const guest = await fetch(c.origin + '/market', {redirect:'manual'});
+  assert.equal(guest.status, 303);
+  assert.equal(guest.headers.get('location'), '/');
+  const login = await c.post('register', {...user, invite:issueInvite(c.db,false)});
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const page = await fetch(c.origin + '/market', {headers:{cookie}});
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /market\.js/);
+  for (const name of ['market.js', 'market.css']) {
+    assert.equal((await fetch(c.origin + '/' + name)).status,200);
+  }
+  assert.equal((await fetch(c.origin + '/app.js')).status,404);
+});
