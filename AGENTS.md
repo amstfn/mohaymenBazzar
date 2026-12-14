@@ -20,3 +20,35 @@
 - روی ماشین توسعه یا CI با `npm test` بررسی کنید. اگر تست یا بررسی مرورگر انجام نشد، دلیل را در تحویل بنویسید.
 
 مهارت اجرای فاز برای همهٔ عامل‌ها در [SKILL.md](skills/marketplace-phase/SKILL.md) است.
+
+## اجرای کار با تیم تخصصی
+
+پیش از شروع، [مهارت فاز](.agents/skills/marketplace-phase/SKILL.md) و مهارت مرتبط جدول را بخوانید. نسخهٔ اصلی مهارت فاز در skills است. هنگام ویرایش، نسخهٔ قابل کشف در .agents را همزمان همسان کنید.
+
+| مسئول | تعریف عامل | مهارت |
+|---|---|---|
+| هماهنگ‌کننده و معمار | [coordinator](.codex/agents/coordinator.toml) | [phase](.agents/skills/marketplace-phase/SKILL.md) |
+| مدیر محصول | [product_manager](.codex/agents/product_manager.toml) | [phase](.agents/skills/marketplace-phase/SKILL.md) |
+| لید فرانت | [frontend_lead](.codex/agents/frontend_lead.toml) | [ui](.agents/skills/marketplace-ui/SKILL.md) |
+| توسعه‌دهنده فرانت | [frontend_dev](.codex/agents/frontend_dev.toml) | [ui](.agents/skills/marketplace-ui/SKILL.md) |
+| لید بک | [backend_lead](.codex/agents/backend_lead.toml) | [api](.agents/skills/marketplace-api/SKILL.md) |
+| توسعه‌دهنده بک | [backend_dev](.codex/agents/backend_dev.toml) | [api](.agents/skills/marketplace-api/SKILL.md) |
+| متخصص داده | [database](.codex/agents/database.toml) | [data](.agents/skills/marketplace-data/SKILL.md) |
+| لید تست | [test_lead](.codex/agents/test_lead.toml) | [qa](.agents/skills/marketplace-qa/SKILL.md) |
+| توسعه‌دهنده تست | [test_dev](.codex/agents/test_dev.toml) | [qa](.agents/skills/marketplace-qa/SKILL.md) |
+| بازبین کد | [code_reviewer](.codex/agents/code_reviewer.toml) | [review](.agents/skills/marketplace-review/SKILL.md) |
+| بازبین مستقل | [independent_auditor](.codex/agents/independent_auditor.toml) | [review](.agents/skills/marketplace-review/SKILL.md) |
+| مسئول استقرار | [devops](.codex/agents/devops.toml) | [release](.agents/skills/marketplace-release/SKILL.md) |
+| مستندنویس | [tech_writer](.codex/agents/tech_writer.toml) | [docs](.agents/skills/marketplace-docs/SKILL.md) |
+| بازبین امنیت و حریم خصوصی | [security_reviewer](.codex/agents/security_reviewer.toml) | [api](.agents/skills/marketplace-api/SKILL.md) |
+| طراح تجربه و دسترس‌پذیری | [ux_accessibility](.codex/agents/ux_accessibility.toml) | [ui](.agents/skills/marketplace-ui/SKILL.md) |
+
+۱. هماهنگ‌کننده با مدیر محصول معیار پذیرش، موارد خارج از دامنه، مالک فایل‌ها و وابستگی‌ها را مشخص کند. فقط نقش‌های مرتبط را به کار بگیرید. اجرای هم‌زمان برای فایل‌های مشترک را به مراحل جدا تقسیم کنید.
+
+۲. پیش از تغییر رفتار، خروجی npm test را ثبت کنید. برای ریفکتور ابتدا رفتار فعلی را با تست تثبیت کنید. برای باگ یا قابلیت جدید ابتدا شکست مورد انتظار را بازتولید کنید. پس از تغییر تست متمرکز و سپس کل مجموعه را اجرا کنید. نسخهٔ Node و موارد اجرا‌نشده را گزارش کنید.
+
+۳. تغییر قرارداد را با لیدهای دو سمت و تغییر اسکیما را با مسئول داده هماهنگ کنید. در نسخهٔ متصل، تغییر نمای رابط مجوز ایجاد نمی‌کند. دادهٔ آزمایشی را از محیط واقعی جدا نگه دارید. برای ورود و عکس، بازبین امنیت و لید تست شواهد رد دسترسی را بررسی کنند.
+
+۴. بازبین کد اختلاف با مبنا را بررسی کند. برای تحویل فاز، بازبین مستقل بدون مشارکت در پیاده‌سازی روی همان شناسهٔ کامیت آزمون‌های کلیدی را تکرار کند. اگر بازبین مستقل در دسترس نبود وضعیت را «انجام نشده» ثبت کنید. پس از اصلاح، نتیجه را برای شناسهٔ جدید به‌روز کنید.
+
+۵. گزارش تحویل شامل معیار، شناسهٔ نسخه، فایل‌ها، آزمون و نتیجه، ریسک، مسئول و تصمیم باز باشد. اختلال در مسیر اصلی، افشای اطلاعات یا تغییر غیرمجاز مانع گسترش پایلوت است. ادغام و استقرار با دستور صریح انجام شوند.
