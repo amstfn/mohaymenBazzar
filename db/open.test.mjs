@@ -24,7 +24,7 @@ test('fresh database and reopen preserve data and configure each connection', t 
   const check = db => {
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 5000);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
   };
   const db = openMarketplace(file);
   let before;
@@ -48,7 +48,7 @@ test('fresh database and reopen preserve data and configure each connection', t 
   assert.deepEqual(next.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
-for (const version of [0, 1, 2]) {
+for (const version of [0, 1, 2, 3]) {
   test('refuse incompatible file without overwriting it, version ' + version, t => {
     const file = temporaryFile(t);
     const db = new DatabaseSync(file);
@@ -72,6 +72,7 @@ test('interrupted migration leaves an empty, retryable file', async t => {
   mkdirSync(new URL(".", moduleUrl));
   mkdirSync(new URL("../public/", moduleUrl));
   copyFileSync(new URL('./open.mjs', import.meta.url), moduleUrl);
+  copyFileSync(new URL('./002-auth.sql', import.meta.url), new URL('./002-auth.sql', moduleUrl));
   const sql = readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8');
   writeFileSync(new URL('./001-initial.sql', moduleUrl), sql.replace('COMMIT;', 'INSERT INTO missing VALUES (1); COMMIT;'));
   const broken = await import(moduleUrl.href);
@@ -81,4 +82,37 @@ test('interrupted migration leaves an empty, retryable file', async t => {
   assert.deepEqual(db.prepare('SELECT name FROM sqlite_schema').all(), []);
   db.close();
   openMarketplace(file).close();
+});
+
+test('failed auth upgrade keeps v1 data and can be retried', async t => {
+  const file = temporaryFile(t);
+  const old = new DatabaseSync(file);
+  old.exec(readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8'));
+  old.exec("INSERT INTO members(identity_key, display_name) VALUES ('old','عضو')");
+  const before = snapshot(old);
+  old.close();
+
+  const url = new URL('./db/open.mjs', pathToFileURL(file));
+  mkdirSync(new URL('.', url));
+  mkdirSync(new URL('../public/', url));
+  for (const name of ['open.mjs', '001-initial.sql']) {
+    copyFileSync(new URL(name, import.meta.url), new URL(name, url));
+  }
+  const sql = readFileSync(new URL('./002-auth.sql', import.meta.url), 'utf8');
+  writeFileSync(new URL('./002-auth.sql', url), sql.replace('COMMIT;', 'INSERT INTO missing VALUES (1); COMMIT;'));
+  const broken = await import(url.href);
+  assert.throws(() => broken.openMarketplace(file), /no such table: missing/);
+  const check = new DatabaseSync(file);
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 1);
+  assert.deepEqual(snapshot(check), before);
+  check.close();
+
+  const db = openMarketplace(file);
+  t.after(() => db.close());
+  assert.deepEqual(snapshot(db), before);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.throws(() => db.exec("INSERT INTO credentials VALUES (1,'Alice','salt','hash')"), /CHECK/);
+  db.exec("INSERT INTO credentials VALUES (1,'alice','salt','hash')");
+  assert.throws(() => db.exec("INSERT INTO sessions VALUES ('digest',42,1)"), /FOREIGN KEY/);
+  assert.throws(() => db.exec("INSERT INTO invites VALUES ('digest',2,1)"), /CHECK/);
 });

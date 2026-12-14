@@ -21,10 +21,10 @@ function schema(db) {
 }
 
 // Compare the full DDL, including constraints and indexes, with the shipped migration.
-function verifyVersionOne(objects, migration) {
+function verifyVersion(objects, migrations) {
   const reference = new DatabaseSync(':memory:');
   try {
-    reference.exec(migration);
+    for (const sql of migrations) reference.exec(sql);
     if (JSON.stringify(objects) !== JSON.stringify(schema(reference))) {
       throw new Error('Incompatible marketplace schema');
     }
@@ -34,7 +34,9 @@ function verifyVersionOne(objects, migration) {
 }
 
 export function openMarketplace(file) {
-  const migration = readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8');
+  const migrations = ['./001-initial.sql', './002-auth.sql'].map(
+    name => readFileSync(new URL(name, import.meta.url), 'utf8'),
+  );
   const db = new DatabaseSync(storagePath(file));
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
@@ -45,13 +47,14 @@ export function openMarketplace(file) {
     const version = db.prepare('PRAGMA user_version').get().user_version;
     if (version === 0) {
       if (schema(db).length) throw new Error('Unexpected nonempty schema at version 0');
-      // 001 owns BEGIN and COMMIT. Closing on failure rolls back any open transaction.
-      db.exec(migration);
-    } else if (version === 1) {
-      verifyVersionOne(schema(db).filter(row => !/^sqlite_stat[1-4]$/.test(row.name)), migration);
+    } else if (version > 0 && version <= migrations.length) {
+      const objects = schema(db).filter(row => !/^sqlite_stat[1-4]$/.test(row.name));
+      verifyVersion(objects, migrations.slice(0, version));
     } else {
       throw new Error('Unsupported database version ' + version);
     }
+    // Each migration owns its transaction. Closing rolls back an unfinished step.
+    for (const sql of migrations.slice(version)) db.exec(sql);
     return db;
   } catch (error) {
     db.close();

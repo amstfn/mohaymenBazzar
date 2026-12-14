@@ -1,0 +1,108 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { AccountError, authenticate, digest, lifetime, member, profile, randomToken } from './accounts.mjs';
+
+const assets = new Map([
+  ['/', ['auth.html', 'text/html']],
+  ['/auth.css', ['auth.css', 'text/css']],
+  ['/styles.css', ['styles.css', 'text/css']],
+  ['/auth.js', ['auth.js', 'text/javascript']],
+]);
+
+function cookie(req, name) {
+  return (req.headers.cookie || '').split(';').map(s => s.trim())
+    .find(s => s.startsWith(name + '='))?.slice(name.length + 1) || '';
+}
+
+function setCookie(res, name, value, seconds) {
+  res.setHeader('Set-Cookie', name + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds);
+}
+
+function json(res, body, status = 200) {
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(body));
+}
+
+async function parseBody(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new AccountError(415, 'قالب درخواست معتبر نیست.');
+  }
+  let size = 0;
+  const parts = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 8192) throw new AccountError(413, 'درخواست بیش از حد بزرگ است.');
+    parts.push(chunk);
+  }
+  try {
+    const data = JSON.parse(Buffer.concat(parts).toString());
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+  } catch { /* use the same error for malformed and non-object input */ }
+  throw new AccountError(422, 'درخواست نامعتبر است.');
+}
+
+// Single-process, loopback-only pilot. Bound simultaneous password derivations.
+export function createAccountServer(db) {
+  let inFlight = 0;
+  let attempts = [];
+  async function handle(req, res) {
+    const {url, method} = req;
+    const origin = 'http://127.0.0.1:' + req.socket.localPort;
+    if ('http://' + req.headers.host !== origin) throw new AccountError(403, 'میزبان نامعتبر است.');
+    if (method === 'GET' && assets.has(url)) {
+      const [file, type] = assets.get(url);
+      const bytes = await readFile(new URL('./public/' + file, import.meta.url));
+      return res.writeHead(200, {'Content-Type': type + '; charset=utf-8'}).end(bytes);
+    }
+    if (method === 'GET' && url === '/healthz') return res.end('ok');
+    const token = cookie(req, '__Host-market');
+    if (method === 'GET' && url === '/api/csrf') {
+      const csrf = randomToken();
+      setCookie(res, '__Host-form', csrf, 600);
+      return json(res, {csrf});
+    }
+    if ((method === 'GET' && url === '/api/me') || (method === 'POST' && url === '/api/logout')) {
+      const row = member(db, token);
+      if (!row) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
+      const data = profile(row, token);
+      if (method === 'GET') return json(res, data);
+      checkWrite(req, origin, data.csrf);
+      await parseBody(req);
+      db.prepare('DELETE FROM sessions WHERE digest=?').run(digest(token));
+      setCookie(res, '__Host-market', '', 0);
+      return json(res, {ok:true});
+    }
+    if (method !== 'POST' || !['/api/login','/api/register'].includes(url)) {
+      throw new AccountError(404, 'مسیر پیدا نشد.');
+    }
+    checkWrite(req, origin, cookie(req, '__Host-form'));
+    const input = await parseBody(req);
+    attempts = attempts.filter(time => time > Date.now() - 60000);
+    if (attempts.length >= 20 || inFlight >= 2) throw new AccountError(429, 'کمی بعد دوباره تلاش کنید.');
+    attempts.push(Date.now());
+    inFlight++;
+    try {
+      const signup = url === '/api/register';
+      const result = await authenticate(db, input, signup, token);
+      setCookie(res, '__Host-market', result.token, lifetime);
+      json(res, result.data, signup ? 201 : 200);
+    } finally { inFlight--; }
+  }
+
+  return createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    handle(req, res).catch(error => {
+      const known = error instanceof AccountError;
+      const status = known ? error.status : 500;
+      json(res, {error:{code:'AUTH_' + status, message:known ? error.message : 'خطای داخلی سرور.'}}, status);
+    });
+  });
+}
+
+function checkWrite(req, origin, expected) {
+  if (!expected || req.headers.origin !== origin || req.headers['x-csrf-token'] !== expected) {
+    throw new AccountError(403, 'درخواست تأیید نشد. صفحه را تازه کنید.');
+  }
+}

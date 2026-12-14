@@ -4,6 +4,9 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node server.mjs",
+    "account": "node local.mjs serve",
+    "invite": "node local.mjs invite",
+    "revoke-invites": "node local.mjs revoke",
     "db:init": "node db/init.mjs",
     "test": "node --test"
   }
