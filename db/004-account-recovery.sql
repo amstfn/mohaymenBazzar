@@ -1,0 +1,8 @@
+BEGIN IMMEDIATE;
+CREATE TABLE password_resets (
+  member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+  digest TEXT NOT NULL UNIQUE,
+  expires INTEGER NOT NULL CHECK (expires > 0)
+) STRICT;
+PRAGMA user_version = 4;
+COMMIT;

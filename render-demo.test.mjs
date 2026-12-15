@@ -28,6 +28,7 @@ test('demo invitations are hashed, role-specific and not reissued after registra
   assert.equal(db.prepare('SELECT can_sell FROM invites WHERE digest=?').get(digest(config.seller)).can_sell, 1);
   db.prepare('INSERT INTO members(identity_key,display_name,can_sell) VALUES (?,?,?)').run('demo:1','Seller',1);
   db.prepare('DELETE FROM invites WHERE digest=?').run(digest(config.seller));
+  db.exec('UPDATE members SET can_sell=0');
   seedDemoInvites(db, config, 2000);
   assert.equal(db.prepare('SELECT 1 FROM invites WHERE digest=?').get(digest(config.seller)), undefined);
 });

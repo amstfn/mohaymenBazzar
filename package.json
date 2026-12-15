@@ -12,7 +12,8 @@
     "db:init": "node db/init.mjs",
     "test": "node --test",
     "acceptance": "node --test qa/acceptance.mjs",
-    "deploy:serve": "node deploy.mjs"
+    "deploy:serve": "node deploy.mjs",
+    "members": "node members.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",

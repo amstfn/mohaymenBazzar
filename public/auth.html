@@ -20,6 +20,7 @@
         <div class="switch" role="group" aria-label="انتخاب مسیر">
           <button type="button" class="button" id="login">ورود</button>
           <button type="button" class="button" id="register">ثبت‌نام</button>
+          <button type="button" class="button" id="recover">بازیابی رمز</button>
         </div>
         <form method="post">
           <fieldset id="extra" hidden disabled>
@@ -28,9 +29,15 @@
             <label for="displayName">نام نمایشی</label>
             <input id="displayName" autocomplete="name" maxlength="100" required>
           </fieldset>
+          <fieldset id="reset-extra" hidden disabled>
+            <label for="reset-token">کد بازیابی</label>
+            <input id="reset-token" dir="ltr" autocomplete="off" required>
+          </fieldset>
+          <div id="identity-fields">
           <label for="username">نام کاربری</label>
           <input minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" id="username" autocomplete="username" dir="ltr" required aria-describedby="hint" autocapitalize="none" spellcheck="false">
           <small id="hint" hidden>۳ تا ۳۲ نویسه از حروف لاتین، ارقام انگلیسی و زیرخط</small>
+          </div>
           <label for="password">رمز عبور</label>
           <input minlength="15" maxlength="128" id="password" type="password" dir="ltr" autocomplete="current-password" required aria-describedby="length">
           <small id="length" hidden>رمزی با ۱۵ تا ۱۲۸ نویسه انتخاب کنید.</small>
@@ -43,6 +50,7 @@
         <a class="button primary enter" href="/market">ورود به بازارچه</a>
         <button class="button secondary" id="logout">خروج از حساب</button>
       </div>
+      <p role="status" id="notice"></p>
       <p role="alert" id="error"></p>
       <a href="/" id="retry" hidden>تلاش دوباره</a>
     </section>

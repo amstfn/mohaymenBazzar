@@ -114,3 +114,7 @@ npm run db:init -- "$HOME/marketplace-data/marketplace.sqlite"
 ## مرحلهٔ ۳B
 
 [راهنمای راه تماس فروشنده و تنظیم دامنه](docs/phase-3b.md) را برای اجرا و آزمون ببینید.
+
+## مدیریت حساب در ۳C
+
+[راهنمای اپراتور و بازیابی رمز](docs/phase-3c.md) را ببینید.

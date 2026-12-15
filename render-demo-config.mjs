@@ -15,16 +15,18 @@ export function renderDemoConfig(env) {
   return { origin, port, viewer, seller };
 }
 
-// Demo only. Reissue an unused invite on restart after expiry. Once a role has
-// registered, its shared bootstrap secret cannot create another account.
+// Demo only. Bootstrap a fresh database once. Never reissue a shared
+// privilege-bearing secret after any member has registered.
 export function seedDemoInvites(db, {viewer, seller}, now = Date.now()) {
   db.exec('BEGIN IMMEDIATE');
   try {
     db.prepare('DELETE FROM invites WHERE expires <= ?').run(now);
-    for (const [secret, canSell] of [[viewer, 0], [seller, 1]]) {
-      const exists = db.prepare('SELECT 1 FROM members WHERE can_sell = ? LIMIT 1').get(canSell);
-      if (!exists) db.prepare('INSERT OR IGNORE INTO invites VALUES (?, ?, ?)')
-        .run(digest(secret), canSell, now + 86400000);
+    const hasMembers = db.prepare('SELECT 1 FROM members LIMIT 1').get();
+    if (!hasMembers) {
+      for (const [secret, canSell] of [[viewer, 0], [seller, 1]]) {
+        db.prepare('INSERT OR IGNORE INTO invites VALUES (?, ?, ?)')
+          .run(digest(secret), canSell, now + 86400000);
+      }
     }
     db.exec('COMMIT');
   } catch (error) {

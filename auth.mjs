@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { AccountError, authenticate, digest, lifetime, member, profile, randomToken } from './accounts.mjs';
 import { listingService } from './listings.mjs';
 import { contactDomain } from './contact.mjs';
+import { resetPassword } from './management.mjs';
 
 const assets = new Map([
   ['/connected.css', ['connected.css', 'text/css']],
@@ -158,7 +159,7 @@ export function createAccountServer(db, options = {}) {
       setCookie(res, '__Host-market', '', 0);
       return json(res, {ok:true});
     }
-    if (method !== 'POST' || !['/api/login','/api/register'].includes(url)) {
+    if (method !== 'POST' || !['/api/login','/api/register','/api/reset'].includes(url)) {
       throw new AccountError(404, 'مسیر پیدا نشد.');
     }
     checkWrite(req, origin, cookie(req, '__Host-form'));
@@ -168,6 +169,10 @@ export function createAccountServer(db, options = {}) {
     attempts.push(Date.now());
     inFlight++;
     try {
+      if (url === '/api/reset') {
+        await resetPassword(db, input.token, input.password);
+        return json(res, {ok:true});
+      }
       const signup = url === '/api/register';
       const result = await authenticate(db, input, signup, token);
       setCookie(res, '__Host-market', result.token, lifetime);

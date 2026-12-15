@@ -4,19 +4,28 @@ const byId = id => document.getElementById(id);
 const form = document.querySelector("form");
 const title = document.querySelector("h1");
 let registering = false;
+let recovering = false;
 let sessionToken;
 
-function selectMode(register) {
+function selectMode(register, reset = false) {
   registering = register;
+  recovering = reset;
   byId("error").textContent = "";
-  byId("login").setAttribute("aria-pressed", String(!register));
+  byId("notice").textContent = "";
+  byId("login").setAttribute("aria-pressed", String(!register && !reset));
   byId("register").setAttribute("aria-pressed", String(register));
+  byId("recover").setAttribute("aria-pressed", String(reset));
   byId("extra").disabled = !register;
-  for (const id of ["extra", "hint", "length"]) byId(id).hidden = !register;
+  byId("reset-extra").disabled = !reset;
+  byId("username").disabled = reset;
+  byId("identity-fields").hidden = reset;
+  byId("reset-extra").hidden = !reset;
+  for (const id of ["extra", "hint"]) byId(id).hidden = !register;
+  byId("length").hidden = !(register || reset);
   byId("password").value = "";
-  byId("password").autocomplete = register ? "new-password" : "current-password";
-  title.textContent = register ? "عضویت با دعوت‌نامه" : "خوش آمدید";
-  byId("submit").textContent = register ? "ساخت حساب" : "ورود به حساب";
+  byId("password").autocomplete = register || reset ? "new-password" : "current-password";
+  title.textContent = reset ? "بازیابی رمز عبور" : register ? "عضویت با دعوت‌نامه" : "خوش آمدید";
+  byId("submit").textContent = reset ? "ثبت رمز جدید" : register ? "ساخت حساب" : "ورود به حساب";
 }
 
 function showAccount(user) {
@@ -61,14 +70,24 @@ async function run(action) {
   } finally {
     byId("status").textContent = "";
     controls.forEach(control => control.disabled = false);
+    byId("username").disabled = recovering;
   }
 }
 
 byId("login").onclick = () => selectMode(false);
 byId("register").onclick = () => selectMode(true);
+byId("recover").onclick = () => selectMode(false, true);
 form.onsubmit = event => {
   event.preventDefault();
   return run(async () => {
+    if (recovering) {
+      const { csrf } = await request("csrf");
+      await request("reset", {token:byId("reset-token").value.trim(), password:byId("password").value}, csrf);
+      form.reset();
+      selectMode(false);
+      byId("notice").textContent = "رمز تغییر کرد. اکنون با رمز جدید وارد شوید.";
+      return;
+    }
     const data = { username: byId("username").value.trim(), password: byId("password").value };
     if (registering) {
       data.displayName = byId("displayName").value.trim();

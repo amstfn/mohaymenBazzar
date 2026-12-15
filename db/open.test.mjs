@@ -25,7 +25,7 @@ test('fresh database and reopen preserve data and configure each connection', t 
   const check = db => {
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 5000);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
   };
   const db = openMarketplace(file);
   let before;
@@ -73,7 +73,7 @@ test('interrupted migration leaves an empty, retryable file', async t => {
   mkdirSync(new URL(".", moduleUrl));
   mkdirSync(new URL("../public/", moduleUrl));
   copyFileSync(new URL('./open.mjs', import.meta.url), moduleUrl);
-  for (const name of ['002-auth.sql', '003-public-contact.sql'])
+  for (const name of ['002-auth.sql', '003-public-contact.sql', '004-account-recovery.sql'])
     copyFileSync(new URL(name, import.meta.url), new URL(name, moduleUrl));
   const sql = readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8');
   writeFileSync(new URL('./001-initial.sql', moduleUrl), sql.replace('COMMIT;', 'INSERT INTO missing VALUES (1); COMMIT;'));
@@ -97,7 +97,7 @@ test('failed auth upgrade keeps v1 data and can be retried', async t => {
   const url = new URL('./db/open.mjs', pathToFileURL(file));
   mkdirSync(new URL('.', url));
   mkdirSync(new URL('../public/', url));
-  for (const name of ['open.mjs', '001-initial.sql', '003-public-contact.sql']) {
+  for (const name of ['open.mjs', '001-initial.sql', '003-public-contact.sql', '004-account-recovery.sql']) {
     copyFileSync(new URL(name, import.meta.url), new URL(name, url));
   }
   const sql = readFileSync(new URL('./002-auth.sql', import.meta.url), 'utf8');
@@ -112,7 +112,7 @@ test('failed auth upgrade keeps v1 data and can be retried', async t => {
   const db = openMarketplace(file);
   t.after(() => db.close());
   assert.deepEqual(snapshot(db).map((rows,i) => i === 1 ? rows.map(({contact_confirmed, ...row}) => row) : rows), before);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
   assert.throws(() => db.exec("INSERT INTO credentials VALUES (1,'Alice','salt','hash')"), /CHECK/);
   db.exec("INSERT INTO credentials VALUES (1,'alice','salt','hash')");
   assert.throws(() => db.exec("INSERT INTO sessions VALUES ('digest',42,1)"), /FOREIGN KEY/);
@@ -131,7 +131,7 @@ test('v2 upgrade keeps legacy contact private until the owner supplies it', t =>
   const db = openMarketplace(file);
   t.after(() => db.close());
   const listings = listingService(db);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
   assert.equal(listings.detail({id:1},1).contact_ref, null);
   assert.equal(listings.update({id:1},1,{stock:2}).contact_ref, null);
   assert.equal(listings.update({id:1},1,{contact_ref:'team@example.test'}).contact_ref, 'team@example.test');

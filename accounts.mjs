@@ -2,6 +2,10 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
+export const validPassword = value => typeof value === 'string' && value.isWellFormed() &&
+  [...value].length >= 15 && value.length <= 128;
+export const hashPassword = (password, salt) =>
+  derive(password, salt, 64, {N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024});
 export const randomToken = () => randomBytes(32).toString('base64url');
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const lifetime = 8 * 3600;
@@ -44,7 +48,7 @@ function register(db, data, username, salt, hash) {
 export async function authenticate(db, data, signup, oldToken) {
   const {username, password, displayName, invite} = data;
   if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,32}$/.test(username) ||
-      typeof password !== 'string' || [...password].length < 15 || password.length > 128) {
+      !validPassword(password)) {
     throw new AccountError(422, 'نام کاربری یا طول رمز عبور معتبر نیست.');
   }
   if (signup && (typeof displayName !== 'string' || !displayName.trim() || displayName.length > 100 ||
@@ -55,13 +59,16 @@ export async function authenticate(db, data, signup, oldToken) {
   const key = username.toLowerCase();
   const account = signup ? null : db.prepare('SELECT * FROM credentials WHERE username=?').get(key);
   const salt = account?.salt ?? randomToken();
-  const hash = await derive(password, salt, 64, {N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024});
+  const hash = await hashPassword(password, salt);
   if (!signup && (!account || !timingSafeEqual(hash, Buffer.from(account.hash,'hex')))) throw denied();
 
   // No asynchronous work inside the transaction. Recheck invite and active state after scrypt.
   const token = randomToken();
   db.exec('BEGIN IMMEDIATE');
   try {
+    // A password reset may have completed while scrypt was running.
+    if (!signup && !db.prepare('SELECT 1 FROM credentials WHERE member_id=? AND salt=? AND hash=?')
+      .get(account.member_id, account.salt, account.hash)) throw denied();
     const id = signup ? register(db, data, key, salt, hash) : account.member_id;
     db.prepare('DELETE FROM sessions WHERE expires<=? OR digest=?').run(Date.now(), digest(oldToken));
     db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(token), id, Date.now() + lifetime * 1000);

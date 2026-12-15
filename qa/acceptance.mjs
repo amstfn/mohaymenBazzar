@@ -11,6 +11,7 @@ import { chromium } from 'playwright-core';
 import sharp from 'sharp';
 import { openMarketplace } from '../db/open.mjs';
 import { issueInvite } from '../accounts.mjs';
+import { issueReset } from '../management.mjs';
 
 function snapshot(db) {
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -158,7 +159,7 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   const restored = openMarketplace(copy);
   assert.deepEqual(snapshot(restored),before);
   // Never bring old session or invitation tokens back into service on restore.
-  restored.exec('BEGIN; DELETE FROM sessions; DELETE FROM invites; COMMIT;');
+  restored.exec('BEGIN; DELETE FROM sessions; DELETE FROM invites; DELETE FROM password_resets; COMMIT;');
   restored.close();
   await start(copy);
   assert.equal((await viewer.request.get(origin+'/api/me')).status(),401);
@@ -168,5 +169,26 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   assert.equal(await recovered.textContent('#comment-list li p'),'موجود است؟');
   assert.equal(await recovered.locator('#content .photo-row img').count(),3);
   await recovered.waitForFunction(() => document.querySelector('.full-photo')?.naturalWidth === 160);
+  const managementDb = openMarketplace(copy);
+  const reset = issueReset(managementDb,'viewer');
+  managementDb.close();
+  const recovery = await browser.newPage({viewport:{width:390,height:844}});
+  recovery.on('pageerror', err => errors.push(err.message));
+  await recovery.goto(origin);
+  await recovery.click('#recover');
+  await recovery.fill('#reset-token','invalid');
+  await recovery.fill('#password','synthetic invalid token passphrase');
+  await recovery.click('#submit');
+  await recovery.waitForFunction(() => document.querySelector('#error').textContent.length > 0);
+  await recovery.fill('#reset-token',reset);
+  const newPassword = randomBytes(24).toString('hex');
+  await recovery.fill('#password',newPassword);
+  await recovery.click('#submit');
+  await recovery.waitForFunction(() => document.querySelector('#notice').textContent.includes('رمز تغییر کرد'));
+  assert.equal((await recovered.request.get(origin + '/api/me')).status(),401);
+  await recovery.fill('#username','Viewer');
+  await recovery.fill('#password',newPassword);
+  await recovery.click('#submit');
+  await recovery.waitForSelector('.enter');
   assert.deepEqual(errors,[]);
 });
