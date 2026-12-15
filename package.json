@@ -10,11 +10,15 @@
     "invite": "node local.mjs invite",
     "revoke-invites": "node local.mjs revoke",
     "db:init": "node db/init.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "acceptance": "node --test qa/acceptance.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",
     "busboy": "1.6.0",
     "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }
