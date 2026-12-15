@@ -13,7 +13,9 @@
     "test": "node --test",
     "acceptance": "node --test qa/acceptance.mjs",
     "deploy:serve": "node deploy.mjs",
-    "members": "node members.mjs"
+    "members": "node members.mjs",
+    "reports": "node reports.mjs",
+    "backup": "node backup.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",

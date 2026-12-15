@@ -12,6 +12,7 @@ import sharp from 'sharp';
 import { openMarketplace } from '../db/open.mjs';
 import { issueInvite } from '../accounts.mjs';
 import { issueReset } from '../management.mjs';
+import { listReports, resolveReport } from '../moderation.mjs';
 
 function snapshot(db) {
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -103,6 +104,10 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   await viewer.waitForSelector('#comment-text');
   assert.match(await viewer.textContent('#content'), /team@example\.test/);
   assert.equal(await viewer.isVisible('#edit'),false);
+  await viewer.click('#report-listing');
+  await viewer.fill('#report-note','synthetic listing report');
+  await viewer.click('#report-submit');
+  await viewer.waitForFunction(() => document.querySelector('#report-feedback').textContent.includes('ثبت شد'));
   await viewer.fill('#comment-text','موجود است؟');
   await viewer.click('#comment-submit');
   await viewer.waitForSelector('#comment-list li');
@@ -126,6 +131,15 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   assert.equal((await viewer.request.get(photo)).status(),200);
   await other.click('.card-trigger');
   await other.waitForSelector('#comment-list li');
+  await other.click('#comment-list button');
+  await other.selectOption('#report-reason','inappropriate');
+  await other.click('#report-submit');
+  await other.waitForFunction(() => document.querySelector('#report-feedback').textContent.includes('ثبت شد'));
+  const moderationDb = openMarketplace(file);
+  const reports = listReports(moderationDb);
+  assert.equal(reports.length,2);
+  for (const report of reports) resolveReport(moderationDb,report.id,'dismiss','qa');
+  moderationDb.close();
   assert.equal(await other.isVisible('#archive'),false);
   await seller.click('.card-trigger');
   await seller.click('#edit');

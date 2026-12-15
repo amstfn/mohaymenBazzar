@@ -62,6 +62,8 @@
         <button id="archive" class="button secondary">بایگانی</button>
       </div>
       <button id="retry-detail" type="button" class="button secondary" hidden>دریافت دوبارهٔ آگهی</button>
+      <button id="report-listing" type="button" class="button secondary" hidden>گزارش آگهی</button>
+      <p id="report-feedback" role="status"></p>
       <p id="detail-error" class="error" role="alert"></p>
       <section id="comments" class="comments" aria-labelledby="comments-title" hidden>
         <h3 id="comments-title">نظرها و سؤال‌ها</h3>
@@ -80,6 +82,27 @@
         <p id="comment-status" class="muted" role="status"></p>
         <button type="button" class="button secondary" id="comment-more" hidden>نظرهای قدیمی‌تر</button>
       </section>
+    </div>
+  </dialog>
+  <dialog id="report-dialog" aria-labelledby="report-title">
+    <div class="dialog-wrap">
+      <h2 id="report-title">گزارش محتوا</h2>
+      <form id="report-form" method="post">
+        <label for="report-reason">دلیل گزارش</label>
+        <select id="report-reason" required>
+          <option value="spam">هرزنامه</option>
+          <option value="inappropriate">محتوای نامناسب</option>
+          <option value="other">سایر</option>
+        </select>
+        <label for="report-note">توضیح برای مسئول رسیدگی (اختیاری)</label>
+        <textarea id="report-note" rows="3" maxlength="500" dir="auto"></textarea>
+        <small>توضیح فقط در اختیار اپراتور مجاز قرار می‌گیرد.</small>
+        <p id="report-error" class="error" role="alert"></p>
+        <div class="actions">
+          <button id="report-submit" class="button primary">ارسال گزارش</button>
+          <button id="report-cancel" type="button" class="button secondary">انصراف</button>
+        </div>
+      </form>
     </div>
   </dialog>
   <dialog id="editor" aria-labelledby="editor-title">

@@ -28,7 +28,7 @@ export function commentService(db) {
       throw new AccountError(422, 'شناسهٔ صفحهٔ نظرها معتبر نیست.');
     }
     const before = cursor === null ? '' : ' AND c.id < ?';
-    const rows = db.prepare(selectComments + ' WHERE c.listing_id=?' + before + ' ORDER BY c.id DESC LIMIT 21')
+    const rows = db.prepare(selectComments + ' WHERE c.listing_id=? AND c.hidden_at IS NULL' + before + ' ORDER BY c.id DESC LIMIT 21')
       .all(id, ...(cursor === null ? [] : [Number(cursor)]));
     return {
       items: rows.slice(0,20).map(row => present(row,user,item.seller_id)),

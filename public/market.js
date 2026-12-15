@@ -188,6 +188,8 @@ async function showDetail(id) {
   byId("detail-error").textContent = "";
   byId("photo-access").hidden = true;
   byId("retry-detail").hidden = true;
+  byId("report-listing").hidden = true;
+  byId("report-feedback").textContent = "";
   if (!detail.open) detail.showModal();
   detail.scrollTop = 0;
   try {
@@ -203,6 +205,10 @@ async function showDetail(id) {
     contact.append(element("bdi", item.contact_ref || "هنوز ثبت نشده"));
     byId("content").append(element("p", summary(item), "muted"), price(item),
       element("p", item.description, "description"), element("p", "فروشنده " + item.seller), contact);
+    if (!item.mine && !item.archived) {
+      byId("report-listing").hidden = false;
+      byId("report-listing").onclick = () => openReport({listingId:id});
+    }
     if (user.canSell && item.mine && !item.archived) {
       byId("owner").hidden = false;
       byId("edit").onclick = () => {
@@ -225,9 +231,40 @@ async function showDetail(id) {
   }
 }
 
+const reportDialog = byId("report-dialog");
+let reportTarget;
+let reportSending = false;
+function openReport(target) {
+  reportTarget = target;
+  byId("report-form").reset();
+  byId("report-error").textContent = "";
+  byId("report-feedback").textContent = "";
+  reportDialog.showModal();
+}
+byId("report-cancel").onclick = () => { if (!reportSending) reportDialog.close(); };
+reportDialog.oncancel = event => { if (reportSending) event.preventDefault(); };
+byId("report-form").onsubmit = async event => {
+  event.preventDefault();
+  if (reportSending || !reportTarget) return;
+  reportSending = true;
+  byId("report-submit").disabled = byId("report-cancel").disabled = true;
+  byId("report-error").textContent = "";
+  try {
+    await api("reports", "POST", {...reportTarget, reason:byId("report-reason").value,
+      note:byId("report-note").value.trim()});
+    reportDialog.close();
+    byId("report-feedback").textContent = "گزارش برای رسیدگی ثبت شد.";
+  } catch (error) {
+    byId("report-error").textContent = message(error);
+  } finally {
+    reportSending = false;
+    byId("report-submit").disabled = byId("report-cancel").disabled = false;
+  }
+};
+
 const commentDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 
-function commentRow(comment) {
+function commentRow(comment, listingId) {
   const row = element("li", "");
   row.tabIndex = -1;
   const header = element("div", "", "comment-meta");
@@ -240,6 +277,12 @@ function commentRow(comment) {
   const text = element("p", comment.body);
   text.dir = "auto";
   row.append(header, text);
+  if (!comment.mine) {
+    const report = element("button", "گزارش نظر", "button secondary");
+    report.type = "button";
+    report.onclick = () => openReport({listingId, commentId:comment.id});
+    row.append(report);
+  }
   return row;
 }
 
@@ -277,7 +320,7 @@ function showComments(id, version) {
       const rows = [];
       for (const comment of page.items) {
         if (seen.has(comment.id)) continue;
-        rows.push(commentRow(comment));
+        rows.push(commentRow(comment, id));
         seen.add(comment.id);
       }
       list.append(...rows);
@@ -315,7 +358,7 @@ function showComments(id, version) {
       const comment = await api(path, "POST", { body });
       if (!active()) return;
       if (!seen.has(comment.id)) {
-        list.prepend(commentRow(comment));
+        list.prepend(commentRow(comment, id));
         seen.add(comment.id);
       }
       if (!loading && older.hidden) status.textContent = "";

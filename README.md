@@ -118,3 +118,7 @@ npm run db:init -- "$HOME/marketplace-data/marketplace.sqlite"
 ## مدیریت حساب در ۳C
 
 [راهنمای اپراتور و بازیابی رمز](docs/phase-3c.md) را ببینید.
+
+## پذیرش پایلوت در ۳D
+
+[راهنمای گزارش محتوا، پشتیبان و چک‌لیست پایلوت](docs/phase-3d.md) را ببینید.

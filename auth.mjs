@@ -7,6 +7,7 @@ import { AccountError, authenticate, digest, lifetime, member, profile, randomTo
 import { listingService } from './listings.mjs';
 import { contactDomain } from './contact.mjs';
 import { resetPassword } from './management.mjs';
+import { reportContent } from './moderation.mjs';
 
 const assets = new Map([
   ['/connected.css', ['connected.css', 'text/css']],
@@ -87,6 +88,15 @@ export function createAccountServer(db, options = {}) {
     const thread = /^\/api\/listings\/([1-9]\d*)\/comments$/.exec(path);
     const media = /^\/api\/listings\/([1-9]\d*)\/photos(?:\/([1-9]\d*))?$/.exec(path);
     const item = /^\/api\/listings\/([1-9]\d*)$/.exec(path);
+    if (url === '/api/reports' && method === 'POST') {
+      const actor = member(db, token);
+      if (!actor) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
+      checkWrite(req, origin, profile(actor,token).csrf);
+      const input = await parseBody(req);
+      const current = member(db, token);
+      if (!current) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
+      return json(res, reportContent(db,current,input), 201);
+    }
     if (path === '/api/listings' || path === '/api/me/listings' || item || media || thread) {
       const current = () => {
         const row = member(db, token);
