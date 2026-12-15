@@ -9,9 +9,13 @@ const [command, role] = process.argv.slice(2);
 if (!['invite', 'serve', 'revoke'].includes(command) || (role && role !== 'seller')) {
   throw new Error('Use npm run account or npm run invite [-- seller]');
 }
-const dir = join(homedir(), 'marketplace-data');
-mkdirSync(dir, {recursive:true, mode:0o700});
-const db = openMarketplace(process.env.MARKETPLACE_DB || join(dir, 'marketplace.sqlite'));
+let file = process.env.MARKETPLACE_DB;
+if (!file) {
+  const dir = join(homedir(), 'marketplace-data');
+  mkdirSync(dir, {recursive:true, mode:0o700});
+  file = join(dir, 'marketplace.sqlite');
+}
+const db = openMarketplace(file);
 if (command === 'revoke') {
   console.log('Revoked invitations:', db.prepare('DELETE FROM invites').run().changes);
   db.close();

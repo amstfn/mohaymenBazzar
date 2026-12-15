@@ -1,0 +1,7 @@
+# Set MARKETPLACE_HOST to the approved DNS name without scheme or port.
+# Provide the company-issued certificate and key in paths readable by Caddy.
+{$MARKETPLACE_HOST} {
+    tls /etc/caddy/marketplace.crt /etc/caddy/marketplace.key
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:3001
+}

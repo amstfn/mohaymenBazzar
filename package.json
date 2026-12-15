@@ -11,7 +11,8 @@
     "revoke-invites": "node local.mjs revoke",
     "db:init": "node db/init.mjs",
     "test": "node --test",
-    "acceptance": "node --test qa/acceptance.mjs"
+    "acceptance": "node --test qa/acceptance.mjs",
+    "deploy:serve": "node deploy.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",

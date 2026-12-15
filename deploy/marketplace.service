@@ -1,0 +1,23 @@
+[Unit]
+Description=Internal marketplace Node.js upstream
+After=network.target
+
+[Service]
+Type=simple
+User=marketplace
+Group=marketplace
+WorkingDirectory=/opt/marketplace/current
+EnvironmentFile=/etc/marketplace/marketplace.env
+ExecStart=/usr/bin/node /opt/marketplace/current/deploy.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/marketplace
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

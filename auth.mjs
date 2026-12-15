@@ -1,3 +1,4 @@
+import { canonicalOrigin } from './deployment.mjs';
 import { commentService } from './comments.mjs';
 import { upload } from './image.mjs';
 import { createServer } from 'node:http';
@@ -49,8 +50,9 @@ async function parseBody(req) {
   throw new AccountError(422, 'درخواست نامعتبر است.');
 }
 
-// Single-process, loopback-only pilot. Bound simultaneous password derivations.
-export function createAccountServer(db) {
+// The listener remains on loopback. A configured HTTPS origin is used behind the proxy.
+export function createAccountServer(db, options = {}) {
+  const publicOrigin = options.origin === undefined ? null : canonicalOrigin(options.origin);
   const listings = listingService(db);
   const comments = commentService(db);
   let uploads = 0;
@@ -65,8 +67,9 @@ export function createAccountServer(db) {
   let attempts = [];
   async function handle(req, res) {
     const {url, method} = req;
-    const origin = 'http://127.0.0.1:' + req.socket.localPort;
-    if ('http://' + req.headers.host !== origin) throw new AccountError(403, 'میزبان نامعتبر است.');
+    const origin = publicOrigin || 'http://127.0.0.1:' + req.socket.localPort;
+    // Do not trust X-Forwarded-Host or X-Forwarded-Proto from clients.
+    if (req.headers.host !== new URL(origin).host) throw new AccountError(403, 'میزبان نامعتبر است.');
     const token = cookie(req, '__Host-market');
     if (method === 'GET' && url === '/market' && !member(db, token)) {
       return res.writeHead(303, {Location:'/'}).end();
