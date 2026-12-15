@@ -128,7 +128,7 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   await seller.click('#edit');
   await seller.fill('#stock','۰');
   await seller.click('#save');
-  await seller.waitForSelector('.availability.inactive');
+  await seller.getByText('ناموجود',{exact:true}).waitFor();
   await stop();
 
   const source = openMarketplace(file);
@@ -148,7 +148,7 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   await seller.click('.card-trigger');
   seller.once('dialog',d => d.accept());
   await seller.click('#archive');
-  await seller.waitForSelector('.availability.inactive');
+  await seller.getByText('بایگانی‌شده',{exact:true}).waitFor();
   assert.equal((await viewer.request.get(currentPhoto)).status(),404);
   assert.equal((await seller.request.get(currentPhoto)).status(),200);
   await stop();
