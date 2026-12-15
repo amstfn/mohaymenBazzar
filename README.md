@@ -122,3 +122,7 @@ npm run db:init -- "$HOME/marketplace-data/marketplace.sqlite"
 ## پذیرش پایلوت در ۳D
 
 [راهنمای گزارش محتوا، پشتیبان و چک‌لیست پایلوت](docs/phase-3d.md) را ببینید.
+
+## تمرین پذیرش پایلوت
+
+با `npm run pilot:rehearsal` مسیر شش حساب ساختگی، کنترل دسترسی و بازیابی جداگانه را اجرا کنید. [چک‌لیست و ثبت پذیرش انسانی](docs/pilot-rehearsal.md) را برای محیط مقصد ببینید.

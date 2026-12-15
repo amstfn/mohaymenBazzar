@@ -15,7 +15,8 @@
     "deploy:serve": "node deploy.mjs",
     "members": "node members.mjs",
     "reports": "node reports.mjs",
-    "backup": "node backup.mjs"
+    "backup": "node backup.mjs",
+    "pilot:rehearsal": "node --test qa/pilot-rehearsal.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "5.3.1",
