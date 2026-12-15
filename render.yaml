@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: mohaymen-bazzar-test
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node render-demo.mjs
+    region: frankfurt
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.1
+      - key: DEMO_VIEWER_INVITE
+        generateValue: true
+      - key: DEMO_SELLER_INVITE
+        generateValue: true
