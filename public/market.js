@@ -199,8 +199,8 @@ async function showDetail(id) {
     access.hidden = !item.photoIds?.length;
     access.textContent = item.archived ? "این آگهی بایگانی شده و فقط شما می‌توانید عکس‌هایش را ببینید." :
       "همهٔ اعضای واردشده عکس‌ها را می‌بینند. فقط فروشندهٔ این آگهی می‌تواند آن‌ها را تغییر دهد.";
-    const contact = element("p", "شناسهٔ فروشنده ");
-    contact.append(element("bdi", item.contact_ref || "ثبت نشده"));
+    const contact = element("p", "ایمیل سازمانی ");
+    contact.append(element("bdi", item.contact_ref || "هنوز ثبت نشده"));
     byId("content").append(element("p", summary(item), "muted"), price(item),
       element("p", item.description, "description"), element("p", "فروشنده " + item.seller), contact);
     if (user.canSell && item.mine && !item.archived) {
@@ -445,7 +445,7 @@ function fieldError(key, text) {
 }
 
 function edit(item) {
-  for (const key of ["title", "description", "price", "stock"]) {
+  for (const key of ["title", "description", "price", "stock", "contact_ref"]) {
     fieldError(key, "");
     byId(key).oninput = () => {
       fieldError(key, "");
@@ -459,6 +459,7 @@ function edit(item) {
   byId("title").value = item?.title ?? "";
   byId("category").value = item?.category ?? "food";
   byId("description").value = item?.description ?? "";
+  byId("contact_ref").value = item?.contact_ref ?? "";
   byId("price").value = item?.price_toman ?? "";
   byId("stock").value = item?.stock ?? "";
   byId("listing-form").onsubmit = event => {
@@ -470,10 +471,12 @@ function edit(item) {
       description: byId("description").value.trim(),
       price_toman: integer(byId("price").value),
       stock: integer(byId("stock").value),
+      contact_ref: byId("contact_ref").value.trim(),
     };
     const errors = {
       title: data.title ? "" : "عنوان آگهی را بنویسید.",
       description: data.description ? "" : "توضیحات آگهی را بنویسید.",
+      contact_ref: data.contact_ref && [...data.contact_ref].length <= 120 ? "" : "ایمیل سازمانی را بنویسید.",
       price: data.price_toman >= 1 && data.price_toman <= 1000000000 ? "" : "قیمت باید از ۱ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان باشد.",
       stock: data.stock >= 0 && data.stock <= 10000 ? "" : "موجودی باید از صفر تا ۱۰٬۰۰۰ باشد.",
     };
@@ -529,6 +532,7 @@ async function start() {
     dialog.querySelector(".close").onclick = () => dialog.close();
     dialog.oncancel = event => { if (saving) event.preventDefault(); };
   }
+  if (user.contactDomain) byId("contact-help").textContent += " دامنهٔ مجاز " + user.contactDomain;
   byId("mode").hidden = byId("create").hidden = !user.canSell;
   byId("account-name").textContent = user.displayName;
   byId("account-role").textContent = user.canSell ? "فروشنده" : "بیننده";

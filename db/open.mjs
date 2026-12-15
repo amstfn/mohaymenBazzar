@@ -34,7 +34,7 @@ function verifyVersion(objects, migrations) {
 }
 
 export function openMarketplace(file) {
-  const migrations = ['./001-initial.sql', './002-auth.sql'].map(
+  const migrations = ['./001-initial.sql', './002-auth.sql', './003-public-contact.sql'].map(
     name => readFileSync(new URL(name, import.meta.url), 'utf8'),
   );
   const db = new DatabaseSync(storagePath(file));

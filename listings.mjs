@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { AccountError } from './accounts.mjs';
+import { contactDomain, publicContact } from './contact.mjs';
 
 const categories = new Set(['food', 'handmade', 'personal']);
-const fields = ['title', 'description', 'category', 'price_toman', 'stock'];
+const fields = ['title', 'description', 'category', 'price_toman', 'stock', 'contact_ref'];
 const missing = () => new AccountError(404, 'آگهی پیدا نشد.');
 function invalid(message = 'اطلاعات آگهی معتبر نیست.') {
   throw new AccountError(422, message);
@@ -12,14 +13,18 @@ function normalized(text) {
   return text.trim().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ').toLowerCase();
 }
 
-function values(input, partial) {
+function values(input, partial, domain) {
   const keys = Object.keys(input);
   if (!keys.length || keys.some(key => !fields.includes(key))) invalid();
   const result = {};
   for (const key of fields) {
     if (partial && !Object.hasOwn(input, key)) continue;
     const value = input[key];
-    if (key === 'title' || key === 'description') {
+    if (key === 'contact_ref') {
+      const email = publicContact(value, domain);
+      if (!email) invalid('ایمیل سازمانی معتبر با دامنهٔ ' + domain + ' وارد کنید.');
+      result[key] = email;
+    } else if (key === 'title' || key === 'description') {
       const limit = key === 'title' ? 100 : 2000;
       if (typeof value !== 'string' || !value.trim() || value.includes('\0') ||
           !value.isWellFormed() || [...value.trim()].length > limit) {
@@ -44,7 +49,8 @@ function present(row) {
   return {...row, photoIds: JSON.parse(row.photoIds), mine: Boolean(row.mine), archived: Boolean(row.archived)};
 }
 
-export function listingService(db) {
+export function listingService(db, options = {}) {
+  const domain = contactDomain(options.contactDomain ?? 'example.test');
   db.function('market_normalize', {deterministic:true}, normalized);
 
   function list(user, params, mine) {
@@ -68,31 +74,33 @@ export function listingService(db) {
   }
 
   function detail(user, id) {
-    // A legacy contact_ref can contain non-local data. Expose only account handles.
-    const row = db.prepare(`SELECT ${summary}, l.description, c.username AS contact_ref
-      ${source} LEFT JOIN credentials c ON c.member_id=l.seller_id
+    // Never expose legacy login handles as public contact details.
+    const row = db.prepare(`SELECT ${summary}, l.description,
+      CASE WHEN l.contact_confirmed=1 THEN l.contact_ref ELSE NULL END AS contact_ref
+      ${source}
       WHERE l.id=? AND (l.archived_at IS NULL OR l.seller_id=?)`).get(user.id,id,user.id);
     if (!row) throw missing();
     return present(row);
   }
 
   function create(user, input) {
-    const item = values(input, false);
+    const item = values(input, false, domain);
     const result = db.prepare(`INSERT INTO listings
-      (seller_id,title,description,category,price_toman,stock,contact_ref)
-      SELECT m.id,?,?,?,?,?,c.username FROM members m JOIN credentials c ON c.member_id=m.id
+      (seller_id,title,description,category,price_toman,stock,contact_ref,contact_confirmed)
+      SELECT m.id,?,?,?,?,?,?,1 FROM members m
       WHERE m.id=? AND m.active=1 AND m.can_sell=1`)
-      .run(item.title,item.description,item.category,item.price_toman,item.stock,user.id);
+      .run(item.title,item.description,item.category,item.price_toman,item.stock,item.contact_ref,user.id);
     if (!result.changes) throw new AccountError(403, 'ثبت آگهی برای این حساب مجاز نیست.');
     return detail(user,result.lastInsertRowid);
   }
 
   function update(user, id, input) {
     const archive = Object.keys(input).length === 1 && input.archived === true;
-    const patch = archive ? {} : values(input, true);
+    const patch = archive ? {} : values(input, true, domain);
     // Only keys from the fixed field list can reach the assignment clause.
     const assignments = archive ? 'archived_at=CURRENT_TIMESTAMP' :
-      Object.keys(patch).map(key => key + '=?').join(',');
+      Object.keys(patch).map(key => key + '=?').join(',') +
+      (Object.hasOwn(patch, 'contact_ref') ? ',contact_confirmed=1' : '');
     const result = db.prepare(`UPDATE listings SET ${assignments}
       WHERE id=? AND seller_id=? AND archived_at IS NULL
       AND EXISTS (SELECT 1 FROM members WHERE id=seller_id AND active=1 AND can_sell=1)`)

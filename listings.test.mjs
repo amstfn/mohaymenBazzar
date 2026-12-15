@@ -46,7 +46,7 @@ async function setup(t) {
   return { request, register, restart, get origin() { return origin; }, get db() { return db; } };
 }
 
-const sample = { title: 'کیک', description: 'خانگی', price_toman: 20000, category: 'food', stock: 3 };
+const sample = { title: 'کیک', description: 'خانگی', price_toman: 20000, category: 'food', stock: 3, contact_ref: 'team@example.test' };
 
 test('only active sellers create listings and only owners edit or archive', async t => {
   const c = await setup(t);
@@ -57,7 +57,7 @@ test('only active sellers create listings and only owners edit or archive', asyn
   const viewer = await register('Viewer', false);
   await request('listings', 403, viewer, sample);
   await request('listings', 403, { ...owner, csrf: 'invalid' }, sample);
-  for (const bad of [{stock:-1}, {price_toman:0}, {category:'bad'}, {seller_id:2}, {contact_ref:'other'}]) {
+  for (const bad of [{stock:-1}, {price_toman:0}, {category:'bad'}, {seller_id:2}, {contact_ref:''}]) {
     await request('listings', 422, owner, {...sample, ...bad});
   }
   assert.equal((await request('listings', 200, viewer)).data.items.length, 0);
@@ -65,7 +65,7 @@ test('only active sellers create listings and only owners edit or archive', asyn
   const path = 'listings/' + created.id;
   assert.equal(created.mine, true);
   const {data: details} = await request(path, 200, viewer);
-  assert.equal(details.contact_ref, 'baker');
+  assert.equal(details.contact_ref, sample.contact_ref);
   assert.equal(details.mine, false);
   assert.equal(details.description, sample.description);
   await request(path, 403, viewer, {stock:1}, 'PATCH');
@@ -121,7 +121,7 @@ test('live role changes, archive immutability and input limits preserve the save
   const {data} = await request('listings',201,seller,{...sample,price_toman:1000000000,stock:10000});
   const path = 'listings/' + data.id;
   for (const patch of [{},{title:'  '},{description:'x'.repeat(2001)},{stock:1.5},
-    {stock:'2'},{price_toman:1000000001},{archived:true,title:'تغییر'},{contact_ref:'other'}]) {
+    {stock:'2'},{price_toman:1000000001},{archived:true,title:'تغییر'},{contact_ref:''}]) {
     await request(path,422,seller,patch,'PATCH');
   }
   await request(path,403,{...seller,csrf:'no'}, {stock:0},'PATCH');
@@ -186,6 +186,7 @@ test('market form script persists Persian and Arabic numbers, edits and archives
   assert.match(get('stock-error').textContent,/موجودی/);
   assert.equal(get('editor').open,true);
   get('stock').value = '٢';
+  get('contact_ref').value = 'team@example.test';
   await save();
   assert.equal(get('listings').children.length,1);
   get('search').value = 'ناموجود در جستجو';
@@ -289,4 +290,23 @@ test('older comment pages stay scoped to the listing while new comments arrive',
   await c.request(path,429,reader,{body:'نظر'});
   c.db.exec("UPDATE members SET active=0 WHERE display_name='Owner'");
   await c.request(path,404,reader);
+});
+
+test('seller explicitly supplies public contact without exposing login name', async t => {
+  const c = await setup(t);
+  const seller = await c.register('PrivateLogin',true);
+  const viewer = await c.register('Viewer',false);
+  const {contact_ref: omitted, ...withoutContact} = sample;
+  await c.request('listings',422,seller,withoutContact);
+  for (const contact_ref of ['', '  ', 'x'.repeat(121), 'a\nb', 'team@evil.test', 'team@sub.example.test']) {
+    await c.request('listings',422,seller,{...sample,contact_ref});
+  }
+  const {data} = await c.request('listings',201,seller,{...sample,contact_ref:'  team@example.test  '});
+  const path = 'listings/' + data.id;
+  assert.equal((await c.request(path,200,viewer)).data.contact_ref,'team@example.test');
+  await c.request(path,404,await c.register('OtherSeller',true),{contact_ref:'other@example.test'},'PATCH');
+  await c.request(path,403,viewer,{contact_ref:'other@example.test'},'PATCH');
+  await c.request(path,200,seller,{contact_ref:'new@example.test'},'PATCH');
+  await c.restart();
+  assert.equal((await c.request(path,200,viewer)).data.contact_ref,'new@example.test');
 });

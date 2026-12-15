@@ -84,6 +84,7 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   await seller.fill('#description','نمونهٔ آزمایشی');
   await seller.fill('#price','۱۲۵۰۰');
   await seller.fill('#stock','۲');
+  await seller.fill('#contact_ref','team@example.test');
   for (const [i,format] of ['png','jpeg','webp'].entries()) {
     const buffer = await sharp({create:{width:160+i,height:120,channels:3,background:'#23654a'}})
       .toFormat(format).toBuffer();
@@ -99,6 +100,7 @@ test('two sellers, viewer, guest, process restart and isolated restore', {timeou
   await viewer.click('button[value="food"]');
   await viewer.click('.card-trigger');
   await viewer.waitForSelector('#comment-text');
+  assert.match(await viewer.textContent('#content'), /team@example\.test/);
   assert.equal(await viewer.isVisible('#edit'),false);
   await viewer.fill('#comment-text','موجود است؟');
   await viewer.click('#comment-submit');

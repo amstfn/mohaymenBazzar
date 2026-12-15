@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { AccountError, authenticate, digest, lifetime, member, profile, randomToken } from './accounts.mjs';
 import { listingService } from './listings.mjs';
+import { contactDomain } from './contact.mjs';
 
 const assets = new Map([
   ['/connected.css', ['connected.css', 'text/css']],
@@ -53,7 +54,8 @@ async function parseBody(req) {
 // The listener remains on loopback. A configured HTTPS origin is used behind the proxy.
 export function createAccountServer(db, options = {}) {
   const publicOrigin = options.origin === undefined ? null : canonicalOrigin(options.origin);
-  const listings = listingService(db);
+  const domain = contactDomain(options.contactDomain ?? 'example.test');
+  const listings = listingService(db, {contactDomain:domain});
   const comments = commentService(db);
   let uploads = 0;
   const writes = new Map();
@@ -149,7 +151,7 @@ export function createAccountServer(db, options = {}) {
       const row = member(db, token);
       if (!row) throw new AccountError(401, 'لطفاً دوباره وارد شوید.');
       const data = profile(row, token);
-      if (method === 'GET') return json(res, data);
+      if (method === 'GET') return json(res, {...data, contactDomain:domain});
       checkWrite(req, origin, data.csrf);
       await parseBody(req);
       db.prepare('DELETE FROM sessions WHERE digest=?').run(digest(token));

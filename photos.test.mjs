@@ -47,7 +47,7 @@ async function setup(t) {
   return { request, register, restart, get origin() { return origin; }, get db() { return db; } };
 }
 
-const sample = { title: 'کیک', description: 'خانگی', price_toman: 20000, category: 'food', stock: 3 };
+const sample = { title: 'کیک', description: 'خانگی', price_toman: 20000, category: 'food', stock: 3, contact_ref: 'team@example.test' };
 
 async function image(format, width = 32, height = 20) {
   const bytes = await sharp({create: {width, height, channels: 3, background: '#456789'}})

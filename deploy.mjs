@@ -1,10 +1,12 @@
 import { deploymentConfig } from './deployment.mjs';
 import { openMarketplace } from './db/open.mjs';
 import { createAccountServer } from './auth.mjs';
+import { contactDomain } from './contact.mjs';
 
 const {origin,file} = deploymentConfig(process.env);
+const domain = contactDomain(process.env.MARKETPLACE_CONTACT_DOMAIN);
 const db = openMarketplace(file);
-const server = createAccountServer(db,{origin});
+const server = createAccountServer(db,{origin, contactDomain:domain});
 server.on('close', () => db.close());
 server.on('error', error => {
   db.close();

@@ -93,6 +93,10 @@
         <select id="category" required></select>
         <label for="description">توضیحات</label>
         <textarea id="description" aria-describedby="description-error" rows="4" maxlength="2000" required></textarea><small class="error" id="description-error"></small>
+        <label for="contact_ref">ایمیل سازمانی</label>
+        <input id="contact_ref" type="email" dir="ltr" aria-describedby="contact-help contact_ref-error" maxlength="120" required>
+        <small id="contact-help">ایمیل سازمانی مورد تأیید را وارد کنید. این ایمیل برای اعضای واردشده نمایش داده می‌شود.</small>
+        <small class="error" id="contact_ref-error"></small>
         <div class="form-pair">
           <div><label for="price">قیمت (تومان)</label><input id="price" aria-describedby="price-error" inputmode="numeric" required><small class="error" id="price-error"></small></div>
           <div><label for="stock">موجودی</label><input id="stock" aria-describedby="stock-error" inputmode="numeric" required><small class="error" id="stock-error"></small></div>
